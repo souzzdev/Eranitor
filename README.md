@@ -221,15 +221,16 @@ Desempenho
    SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/eranitor
    SPRING_DATASOURCE_USERNAME=postgres
    SPRING_DATASOURCE_PASSWORD=sua_senha
-   JWT_SECRET=sua_chave_secreta_super_segura
-   JWT_EXPIRATION=3600000
-   JWT_REFRESH_EXPIRATION=604800000
+   API_SECURITY_TOKEN_SECRET=chave_hmac_de_32_bytes_ou_mais
+   API_SECURITY_TOKEN_EXPIRATION_HOURS=2
+   API_SECURITY_REFRESH_EXPIRATION_DAYS=30
    ```
 
-4. **Execute migrations** (se usar Flyway/Liquibase)
-   ```bash
-   mvn flyway:migrate
-   ```
+   Nomes conforme `src/main/resources/application.properties` (o projeto não usa `JWT_SECRET`, `JWT_EXPIRATION` nem `JWT_REFRESH_EXPIRATION`).
+
+4. **Schema do banco**: o projeto não usa Flyway/Liquibase. O Hibernate controla o schema por
+   `JPA_DDL_AUTO` (padrão local: `update`). Em produção, não altere esse valor sem validar o schema;
+   veja a avaliação em `docs/SEGURANCA-AUDITORIA.md`.
 
 5. **Compile e inicie o servidor**
    ```bash
@@ -272,25 +273,37 @@ Desempenho
 Base local: `http://localhost:8080`.
 Documentação interativa: `http://localhost:8080/swagger-ui.html` (JSON em `/v3/api-docs`).
 
-Todas as rotas, exceto `/auth/**` e a documentação, exigem
-`Authorization: Bearer <token>`.
+Rotas públicas (sem Bearer token):
+
+```http
+POST   /auth/register    # Criar conta
+POST   /auth/login       # Login → { token, refreshToken, usuario }
+POST   /auth/refresh     # Renovar tokens (somente refresh token no header Bearer)
+```
+
+Todas as demais rotas exigem `Authorization: Bearer <token>`, incluindo
+`GET /auth/validate` e `POST /auth/logout`. A documentação OpenAPI/Swagger é
+pública apenas no perfil `test`; em produção ela fica desligada e negada por padrão.
+Rotas `/admin/**` exigem `ROLE_ADMIN`.
 
 > **Ownership:** as rotas que recebem `{usuarioId}` ou o `{id}` de um recurso
 > validam que o recurso pertence ao usuário autenticado. Tentar acessar dado de
 > outro usuário retorna **403** com corpo JSON (`ErrorResponseDTO`).
 
 ### Autenticação
+
 ```http
-POST   /auth/register    # Criar conta
-POST   /auth/login       # Login → { token, refreshToken, usuario }
-POST   /auth/refresh     # Renovar tokens (envie o token atual no header)
-GET    /auth/validate    # Validar token
+GET    /auth/validate    # Validar token (Bearer obrigatório)
+POST   /auth/logout      # Revogar sessões da conta (Bearer obrigatório)
 ```
 
-- `token`: acesso, validade padrão de **2h**.
-- `refreshToken`: renovação, validade padrão de **30 dias**.
-- Tokens de acesso (e tokens legados) também podem ser usados em `/auth/refresh`,
-  mas apenas dentro da janela de renovação (`api.security.refresh.window-days`, padrão 7 dias).
+- `token`: acesso, validade padrão de **2h**
+  (`api.security.token.expiration-hours`).
+- `refreshToken`: renovação, validade padrão de **30 dias**
+  (`api.security.refresh.expiration-days`).
+- `/auth/refresh` aceita **somente** refresh tokens válidos (`tipo=refresh`, `ver` e `gen`
+  compatíveis com a conta). Não existe janela `api.security.refresh.window-days`:
+  tokens de acesso e tokens legados não renovam sessão.
 
 ### Usuário
 ```http
@@ -403,7 +416,8 @@ A suíte roda com o perfil `test` e H2 em memória, sem depender do Supabase:
   - `POST` autenticado **sem** `.with(csrf())` → `201`;
   - `POST` com token de outro usuário → `403` com corpo JSON;
   - requisição sem token → `401` com corpo JSON;
-  - `/v3/api-docs` e `/swagger-ui/index.html` acessíveis.
+  - `/v3/api-docs` e `/swagger-ui/index.html` acessíveis no perfil `test`
+    (em produção, documentação desligada e `denyAll()`).
 
 ### Executar com cobertura
 ```bash

@@ -67,6 +67,9 @@ class AuthenticationControllerTest {
 
     @Test
     void register_deveRetornar201QuandoUsuarioCriado() throws Exception {
+        given(authorizationService.register(any(RegisterDTO.class)))
+                .willReturn(new LoginResponseDTO("token-abc", "refresh-abc", null));
+
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -80,7 +83,9 @@ class AuthenticationControllerTest {
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value(201));
+                .andExpect(jsonPath("$.status").value(201))
+                .andExpect(jsonPath("$.token").value("token-abc"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh-abc"));
     }
 
     @Test
@@ -104,6 +109,36 @@ class AuthenticationControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Email já cadastrado!"));
+    }
+
+    @Test
+    void login_senhaAcimaDoLimite_deveRetornar400SemChamarBCrypt() throws Exception {
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"teste@exemplo.com","password":"%s"}
+                                """.formatted("a".repeat(73))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void register_senhaAcimaDoLimite_deveRetornar400() throws Exception {
+        String senha = "a".repeat(73);
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "email": "teste@exemplo.com",
+                                    "password": "%s",
+                                    "confirmPassword": "%s",
+                                    "nome": "Guilherme",
+                                    "instituicao": "ETEC",
+                                    "serie": "1234"
+                                }
+                                """.formatted(senha, senha)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test

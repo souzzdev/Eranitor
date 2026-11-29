@@ -40,6 +40,7 @@ public class DesempenhoController {
         } catch (AcessoNegadoException e) {
             throw e;
         } catch (RuntimeException e) {
+            if (e instanceof org.springframework.dao.DataAccessException) throw e;
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)
                     .body(new ErrorResponseDTO(

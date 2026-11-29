@@ -1,6 +1,7 @@
 package com.eranitor.tcc.controller;
 
 import com.eranitor.tcc.dto.RelatorioDTO;
+import com.eranitor.tcc.infra.exception.ValidacaoException;
 import com.eranitor.tcc.services.RelatorioService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 @RestController
 @RequestMapping("/relatorios")
@@ -26,8 +28,8 @@ public class RelatorioController {
             @RequestParam String dataInicio,
             @RequestParam String dataFim) {
 
-        LocalDate inicio = LocalDate.parse(dataInicio);
-        LocalDate fim = LocalDate.parse(dataFim);
+        LocalDate inicio = parseData(dataInicio);
+        LocalDate fim = parseData(dataFim);
 
         return ResponseEntity.ok(
                 relatorioService.gerarRelatorioPeriodo(usuarioId, inicio, fim)
@@ -40,8 +42,8 @@ public class RelatorioController {
             @RequestParam String mesInicio,
             @RequestParam String mesFim) {
 
-        LocalDate inicio = LocalDate.parse(mesInicio);
-        LocalDate fim = LocalDate.parse(mesFim);
+        LocalDate inicio = parseData(mesInicio);
+        LocalDate fim = parseData(mesFim);
 
         return ResponseEntity.ok(
                 relatorioService.gerarRelatorioMateria(materiaId, inicio, fim)
@@ -57,5 +59,13 @@ public class RelatorioController {
         return ResponseEntity.ok(
                 relatorioService.gerarRelatorioTempoEstudo(usuarioId, mes, ano)
         );
+    }
+
+    private LocalDate parseData(String valor) {
+        try {
+            return LocalDate.parse(valor);
+        } catch (DateTimeParseException ex) {
+            throw new ValidacaoException("Data inválida. Use o formato AAAA-MM-DD.");
+        }
     }
 }

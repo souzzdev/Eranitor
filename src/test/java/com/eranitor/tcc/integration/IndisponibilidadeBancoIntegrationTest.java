@@ -14,7 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -47,7 +47,7 @@ class IndisponibilidadeBancoIntegrationTest {
 
     @Test
     void falhaNoFiltroAoResolverUsuario_deveRetornar503() throws Exception {
-        given(usuarioRepository.findByEmail(anyString()))
+        given(usuarioRepository.findById(anyLong()))
                 .willThrow(new DataAccessResourceFailureException("pool esgotado"));
 
         mockMvc.perform(get("/materias/usuario/{id}", 1L)
@@ -65,7 +65,7 @@ class IndisponibilidadeBancoIntegrationTest {
         usuario.setEmail(EMAIL);
         usuario.setRole(UsuarioRole.USER);
 
-        given(usuarioRepository.findByEmail(EMAIL)).willReturn(java.util.Optional.of(usuario));
+        given(usuarioRepository.findById(1L)).willReturn(java.util.Optional.of(usuario));
         given(materiaRepository.findAllByUsuario_IdUsuario(1L))
                 .willThrow(new DataAccessResourceFailureException("conexão recusada"));
 

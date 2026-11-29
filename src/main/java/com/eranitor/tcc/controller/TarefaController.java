@@ -48,6 +48,8 @@ public class TarefaController {
         } catch (AcessoNegadoException e) {
             throw e;
         } catch (RuntimeException e) {
+            // Banco fora do ar: 503 para o front poder repetir com segurança.
+            if (e instanceof org.springframework.dao.DataAccessException) throw e;
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)
                     .body(new ErrorResponseDTO(
@@ -68,6 +70,8 @@ public class TarefaController {
         } catch (AcessoNegadoException e) {
             throw e;
         } catch (RuntimeException e) {
+            // Banco fora do ar: 503 para o front poder repetir com segurança.
+            if (e instanceof org.springframework.dao.DataAccessException) throw e;
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponseDTO(
@@ -87,6 +91,8 @@ public class TarefaController {
         } catch (AcessoNegadoException e) {
             throw e;
         } catch (RuntimeException e) {
+            // Banco fora do ar: 503 para o front poder repetir com segurança.
+            if (e instanceof org.springframework.dao.DataAccessException) throw e;
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponseDTO(
@@ -106,6 +112,8 @@ public class TarefaController {
         } catch (AcessoNegadoException e) {
             throw e;
         } catch (RuntimeException e) {
+            // Banco fora do ar: 503 para o front poder repetir com segurança.
+            if (e instanceof org.springframework.dao.DataAccessException) throw e;
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponseDTO(
@@ -125,6 +133,8 @@ public class TarefaController {
         } catch (AcessoNegadoException e) {
             throw e;
         } catch (RuntimeException e) {
+            // Banco fora do ar: 503 para o front poder repetir com segurança.
+            if (e instanceof org.springframework.dao.DataAccessException) throw e;
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponseDTO(

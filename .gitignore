@@ -5,7 +5,12 @@ target/
 !**/src/test/**/target/
 
 
-# Spring config (sensível)
+# Configurações locais e credenciais
+.env
+.env.*
+!.env.example
+
+# Spring
 src/main/resources/application.properties
 
 ### STS ###

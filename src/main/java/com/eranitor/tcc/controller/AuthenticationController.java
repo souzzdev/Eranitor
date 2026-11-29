@@ -4,6 +4,7 @@ import com.eranitor.tcc.dto.AuthenticationDTO;
 import com.eranitor.tcc.dto.ErrorResponseDTO;
 import com.eranitor.tcc.dto.LoginResponseDTO;
 import com.eranitor.tcc.dto.RegisterDTO;
+import com.eranitor.tcc.dto.RegisterResponseDTO;
 import com.eranitor.tcc.services.AuthorizationService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,12 +46,9 @@ public class AuthenticationController {
 
         try {
 
-            authorizationService.register(data);
-
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(new ErrorResponseDTO(
-                            201,
-                            "Usuário registrado com sucesso"
+                    .body(RegisterResponseDTO.sucesso(
+                            authorizationService.register(data)
                     ));
 
         } catch (IllegalArgumentException e) {
@@ -79,5 +77,12 @@ public class AuthenticationController {
         return ResponseEntity.ok(
                 authorizationService.refreshToken(authHeader)
         );
+    }
+
+    /** Requer Bearer: o filtro carrega o usuário antes do controller. */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout() {
+        authorizationService.logout();
+        return ResponseEntity.noContent().build();
     }
 }

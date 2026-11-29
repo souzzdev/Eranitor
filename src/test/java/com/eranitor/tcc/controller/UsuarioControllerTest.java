@@ -122,4 +122,15 @@ class UsuarioControllerTest {
                         .content("{\"senhaAtual\":\"SenhaForte@123\",\"novaSenha\":\"NovaSenha@123\",\"confirmarSenha\":\"NovaSenha@123\"}"))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    void alterarSenha_novaSenhaCurta_deveRetornar400() throws Exception {
+        mockMvc.perform(post("/usuarios/1/senha")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"senhaAtual":"SenhaForte@123","novaSenha":"curta","confirmarSenha":"curta"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
 }

@@ -7,6 +7,7 @@ import com.eranitor.tcc.dto.UsuarioResponseDTO;
 import com.eranitor.tcc.dto.ErrorResponseDTO;
 import com.eranitor.tcc.entity.Usuario;
 import com.eranitor.tcc.services.UsuarioService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -66,7 +67,7 @@ public class UsuarioController {
 
     @PostMapping("/email")
     public ResponseEntity<?> alterarEmail(
-            @RequestBody AlterarEmailDTO dto,
+            @RequestBody @Valid AlterarEmailDTO dto,
             @RequestParam String emailAtual) {
 
         try {
@@ -85,7 +86,7 @@ public class UsuarioController {
     @PostMapping("/{id}/senha")
     public ResponseEntity<?> alterarSenha(
             @PathVariable Long id,
-            @RequestBody AlterarSenhaDTO dto) {
+            @RequestBody @Valid AlterarSenhaDTO dto) {
 
         try {
             usuarioService.alterarSenha(id, dto);

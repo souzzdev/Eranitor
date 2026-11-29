@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
@@ -82,6 +84,7 @@ public class UsuarioService {
         }
 
         usuario.setEmail(dto.novoEmail());
+        invalidarSessoes(usuario);
         repository.save(usuario);
     }
 
@@ -105,9 +108,28 @@ public class UsuarioService {
         }
 
         usuario.setPassword(passwordEncoder.encode(dto.novaSenha()));
+        invalidarSessoes(usuario);
 
         repository.save(usuario);
     }
 
+    /**
+     * Revoga todas as sessões de um usuário (perda/contenção de conta, ação
+     * administrativa, logout ou reutilização de refresh). Transação própria:
+     * a revogação precisa sobreviver ao rollback da operação que a disparou.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void revogarSessoes(Long id) {
+        Usuario usuario = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
+
+        invalidarSessoes(usuario);
+        repository.save(usuario);
+    }
+
+    private void invalidarSessoes(Usuario usuario) {
+        usuario.setCredentialVersion(usuario.getCredentialVersion() + 1);
+        usuario.setRefreshGeneration(usuario.getRefreshGeneration() + 1);
+    }
 
 }

@@ -73,6 +73,7 @@ public class MateriaController {
         } catch (AcessoNegadoException e) {
             throw e;
         } catch (RuntimeException e) {
+            if (e instanceof org.springframework.dao.DataAccessException) throw e;
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponseDTO(

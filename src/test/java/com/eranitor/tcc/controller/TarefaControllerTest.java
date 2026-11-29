@@ -134,6 +134,23 @@ class TarefaControllerTest {
     }
 
     @Test
+    void criarTarefa_dataInvalidaNoCorpo_deveRetornar400SemDetalhesInternos() throws Exception {
+        mockMvc.perform(post("/tarefas/1/materia/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "titulo": "Entregar projeto",
+                                    "descricao": "Finalizar a documentação",
+                                    "dataVencimento": "2026-99-99",
+                                    "cor": "#FF0000"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Data ou formato inválido na requisição."));
+    }
+
+    @Test
     void concluirTarefa_deveRetornar200SemBody() throws Exception {
         mockMvc.perform(post("/tarefas/1/concluir"))
                 .andExpect(status().isOk());

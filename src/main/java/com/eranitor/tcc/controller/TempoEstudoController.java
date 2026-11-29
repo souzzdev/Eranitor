@@ -36,6 +36,7 @@ public class TempoEstudoController {
         } catch (AcessoNegadoException e) {
             throw e;
         } catch (RuntimeException e) {
+            if (e instanceof org.springframework.dao.DataAccessException) throw e;
             return ResponseEntity
                     .status(HttpStatus.BAD_REQUEST)
                     .body(new ErrorResponseDTO(

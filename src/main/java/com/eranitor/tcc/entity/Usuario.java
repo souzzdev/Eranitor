@@ -72,6 +72,23 @@ public class Usuario implements UserDetails {
     @Column(name = "meta_semanal_horas")
     private Integer metaSemanalHoras;
 
+    /** Incrementada em troca de senha/e-mail, logout e revogação administrativa. */
+    @Column(name = "credential_version")
+    private Long credentialVersion = 0L;
+
+    /** Geração do refresh token vigente; incrementada a cada renovação. */
+    @Column(name = "refresh_generation")
+    private Long refreshGeneration = 0L;
+
+    /** Linhas criadas antes destas colunas são tratadas como versão/geração zero. */
+    public Long getCredentialVersion() {
+        return credentialVersion == null ? 0L : credentialVersion;
+    }
+
+    public Long getRefreshGeneration() {
+        return refreshGeneration == null ? 0L : refreshGeneration;
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         if(this.role == UsuarioRole.ADMIN) return List.of(new SimpleGrantedAuthority("ROLE_ADMIN"), new SimpleGrantedAuthority("ROLE_USER"));

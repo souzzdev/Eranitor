@@ -3,6 +3,7 @@ package com.eranitor.tcc.infra.security;
 import com.eranitor.tcc.dto.ErrorResponseDTO;
 import com.eranitor.tcc.entity.Usuario;
 import com.eranitor.tcc.repository.UsuarioRepository;
+import com.eranitor.tcc.services.IdentidadeEmailLegacyService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,28 +14,34 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.Optional;
 
-@Component
+/**
+ * Registrado apenas na cadeia do Spring Security (ver SecurityConfigurations).
+ * Não deve virar filtro solto do servlet: ele precisa executar depois de
+ * SecurityContextHolderFilter, que prepara/limpa o contexto de segurança.
+ */
 public class SecurityFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityFilter.class);
 
     private final TokenService tokenService;
     private final UsuarioRepository repository;
+    private final IdentidadeEmailLegacyService identidades;
     private final ObjectMapper objectMapper;
 
     public SecurityFilter(
             TokenService tokenService,
             UsuarioRepository repository,
+            IdentidadeEmailLegacyService identidades,
             ObjectMapper objectMapper) {
         this.tokenService = tokenService;
         this.repository = repository;
+        this.identidades = identidades;
         this.objectMapper = objectMapper;
     }
 
@@ -48,30 +55,45 @@ public class SecurityFilter extends OncePerRequestFilter {
 
         if (token != null) {
 
-            String login = tokenService.validateToken(token);
+            TokenService.TokenClaims claims = tokenService.validateAccessToken(token);
 
-            if (login != null) {
+            if (claims != null) {
 
-                Optional<Usuario> usuario;
+                Long usuarioId = claims.usuarioId();
 
-                try {
-                    usuario = repository.findByEmail(login);
-                } catch (RuntimeException e) {
-                    // Sem banco não dá para resolver o dono do token. Isso é
-                    // indisponibilidade do serviço, não credencial inválida:
-                    // responder 503 evita transformar queda de banco em 401.
-                    log.error(
-                            "Falha ao carregar o usuário do token ({}): {}",
-                            login,
-                            e.getMessage(),
-                            e
-                    );
-
-                    responderIndisponivel(response);
-                    return;
+                if (usuarioId == null) {
+                    try {
+                        usuarioId = identidades.resolver(claims.emailLegado()).orElse(null);
+                    } catch (RuntimeException e) {
+                        log.error("Falha ao resolver identidade legada: {}", e.getMessage(), e);
+                        responderIndisponivel(response);
+                        return;
+                    }
                 }
 
-                usuario.ifPresent(this::autenticar);
+                if (usuarioId != null) {
+                    Optional<Usuario> usuario;
+
+                    try {
+                        usuario = repository.findById(usuarioId);
+                    } catch (RuntimeException e) {
+                        // Sem banco não dá para resolver o dono do token. Isso é
+                        // indisponibilidade do serviço, não credencial inválida:
+                        // responder 503 evita transformar queda de banco em 401.
+                        log.error(
+                                "Falha ao carregar o usuário do token (id={}): {}",
+                                usuarioId,
+                                e.getMessage(),
+                                e
+                        );
+
+                        responderIndisponivel(response);
+                        return;
+                    }
+
+                    usuario.filter(u -> claims.versao().equals(u.getCredentialVersion()))
+                            .ifPresent(this::autenticar);
+                }
             }
         }
 

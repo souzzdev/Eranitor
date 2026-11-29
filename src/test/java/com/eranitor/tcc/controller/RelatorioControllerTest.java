@@ -70,6 +70,25 @@ class RelatorioControllerTest {
     }
 
     @Test
+    void gerarRelatorioPeriodo_dataInvalida_deveRetornar400SemDetalhesInternos() throws Exception {
+        mockMvc.perform(post("/relatorios/periodo/1")
+                        .param("dataInicio", "2026-13-40")
+                        .param("dataFim", "2026-10-31"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Data inválida. Use o formato AAAA-MM-DD."));
+    }
+
+    @Test
+    void gerarRelatorioMateria_dataInvalida_deveRetornar400() throws Exception {
+        mockMvc.perform(post("/relatorios/materia/2")
+                        .param("mesInicio", "nao-e-uma-data")
+                        .param("mesFim", "2026-10-31"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
     void gerarRelatorioTempoEstudo_deveRetornarRelatorio() throws Exception {
         given(relatorioService.gerarRelatorioTempoEstudo(1L, 10, 2026))
                 .willReturn(new RelatorioDTO("10/2026", List.of(), List.of(), List.of()));

@@ -5,6 +5,7 @@ import com.eranitor.tcc.dto.LoginResponseDTO;
 import com.eranitor.tcc.dto.RegisterDTO;
 import com.eranitor.tcc.entity.Usuario;
 import com.eranitor.tcc.infra.security.TokenService;
+import com.eranitor.tcc.infra.security.TokenService.TokenClaims;
 import com.eranitor.tcc.mapper.UsuarioMapper;
 import com.eranitor.tcc.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
@@ -91,24 +92,27 @@ class AuthorizationServiceTest {
     }
 
     @Test
-    void refreshToken_deveRetornarNovoToken() {
-        when(tokenService.validateTokenForRefresh("token-abc")).thenReturn("guilherme@exemplo.com");
+    void refreshToken_deveRetornarNovoTokenERotacionarGeracao() {
+        when(tokenService.validateRefreshToken("token-abc"))
+                .thenReturn(new TokenClaims(1L, "refresh", 0L, 0L, null));
 
         Usuario usuario = new Usuario();
         usuario.setIdUsuario(1L);
         usuario.setEmail("guilherme@exemplo.com");
 
-        when(repository.findByEmail("guilherme@exemplo.com")).thenReturn(Optional.of(usuario));
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(repository.rotacionarGeracao(1L, 0L, 1L)).thenReturn(1);
         when(tokenService.generateToken(usuario)).thenReturn("novo-token");
 
         String novoToken = service.refreshToken("Bearer token-abc").token();
 
         assertEquals("novo-token", novoToken);
+        assertEquals(1L, usuario.getRefreshGeneration());
     }
 
     @Test
     void refreshToken_deveLancarQuandoTokenInvalido() {
-        when(tokenService.validateTokenForRefresh("token-invalido")).thenReturn(null);
+        when(tokenService.validateRefreshToken("token-invalido")).thenReturn(null);
 
         assertThrows(RuntimeException.class, () -> service.refreshToken("Bearer token-invalido"));
     }

@@ -9,7 +9,7 @@ public record RegisterDTO(
         String email,
 
         @NotBlank(message = "Senha não pode estar vazia")
-        @Size(min = 8, message = "Senha deve ter no mínimo 8 caracteres")
+        @Size(min = 8, max = 72, message = "Senha deve ter entre 8 e 72 caracteres")
         @Pattern(
                 regexp = "^(?=.*[A-Z])(?=.*[a-z])(?=.*\\d)(?=.*[!@#$%^&*+=]).{8,}$",
                 message = "Senha deve conter maiúsculas, minúsculas, números e caracteres especiais"
@@ -17,6 +17,7 @@ public record RegisterDTO(
         String password,
 
         @NotBlank(message = "Confirmação de senha é obrigatória")
+        @Size(max = 72, message = "Confirmação de senha deve ter no máximo 72 caracteres")
         String confirmPassword,
 
         @NotBlank(message = "Nome não pode estar vazio")
