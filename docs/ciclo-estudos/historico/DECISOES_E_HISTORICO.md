@@ -1,0 +1,29 @@
+# ERANITOR — Registro das decisões do Ciclo de Estudos
+
+Extrato de `DECISOES_E_HISTORICO.md`, §3.1–3.1.1, linhas 38–62, de 29/11/2026. Identidade operacional resumida. Consulte o [encerramento 0.6](ERANITOR_FASE_0.6_ENCERRAMENTO.md) para a proveniência e a [errata 0.6.2](ERANITOR_FASE_0.6.2_REVISAO_CORRETIVA.md) para o estado das propostas antigas.
+
+| ID | Decisão | Status |
+|---|---|---|
+| D-S3 | Verificar a identidade efetiva do backend e as garantias de isolamento do ambiente. A avaliação histórica foi concluída. Os detalhes operacionais ficam na documentação privada e a validação da remediação no ambiente atual permanece pendente. | **Aceita** |
+| D-M4 | Meta afim `p_i = min(1, q_i + g)`. É o ponto fixo do algoritmo atual (medido: erro 3×10⁻⁵); water-filling não é (erro 4–6%). | **Aceita** |
+| D-M5 | Época reinicia em qualquer alteração de conjunto, pesos **ou N**. Altera D-M3. | **Aceita** |
+| D-N4 | Histórico em 3 endpoints; nenhum array aninhado sem limite. | **Aceita** |
+| D-N5 | Lista completa ordenada, substituição total sob `FOR UPDATE`; ordem de lock `ciclo` → `execucao_ciclo`. | **Aceita** |
+| D-N6 | Arquivamento: preserva snapshots, salva `config_arquivada`, remove `ciclo_materia`, sem sucessora, terminal. | **Aceita** |
+| D-N7 | `INTERROMPIDA` com guarda: 409 por padrão, `descartarPendentes=true` para confirmar. RN-15 revisada. | **Aceita** |
+| D-F2 | `ddl-auto=validate` é verificação complementar; Flyway é a fonte de verdade. | **Aceita** |
+| D-F3 | Migrations fora do boot, papel próprio, conexão direta, backup obrigatório. | **Aceita** |
+| D-F4 | Unitário sem banco; web com MockMvc; integração com Testcontainers PostgreSQL 17. | **Aceita** |
+| D-S4 | 404 uniforme no módulo de ciclos; dívida dos demais módulos registrada (DIV-10). | **Aceita** |
+
+### 3.1.1 Decisões alteradas
+
+| ID | Versão anterior | Versão nova | Motivo |
+|---|---|---|---|
+| **D-M3** | Reinício de época em mudança de conjunto/pesos | Inclui mudança de `N` | `q_i = N·w_i/W` e `Δ` mudam de escala; medição: transiente de até 3.950 execuções sem reinício |
+| **RN-15** | Nova execução automática ao concluir a última sessão | Só se o ciclo estiver ativo; não após `INTERROMPIDA` | Compatibilidade com D-N6/D-N7 |
+| **D-D11** | `RESTRICT` em matérias de ciclo | Esclarecida: vale enquanto houver vínculo; arquivamento remove o vínculo na mesma transação | Resolve DIV-16 |
+
+## P1.1
+
+A [modelagem](../modelagem.md) e o [contrato REST](../api-contract.md) deste repositório são a fonte canônica **proposta** para o desenvolvimento futuro. A adoção depende de aprovação humana. O código continua sendo a evidência do estado implementado. Os checklists desses documentos registram as pendências atuais. A [evidência da Fase 0.7](ERANITOR_FASE_0.7_ETAPA_1_RELATORIO_VALIDACAO.md) registra o escopo do baseline histórico.
