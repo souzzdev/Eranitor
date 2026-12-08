@@ -1,14 +1,14 @@
 # ERANITOR — Fase 1 — Ciclo de Estudos
 
-## Modelagem proposta do banco de dados
+## Modelagem do banco de dados — especificação para implementação
 
 **Data:** 2026-12-02
 
-**Status:** proposta técnica para avaliação humana. A revisão documental P1.1 especifica controles e testes futuros.
+**Status:** especificação documental com M-1, M-2, M-4, M-5/A-6 e B-07 ratificadas pela diretiva humana P2.0 em 2026-12-08. Implementação e validação de runtime não realizadas.
 
-Os limites e algoritmos vinculados a M-1, M-2, M-4 e M-5/A-6 descrevem o cenário proposto enquanto essas decisões estiverem pendentes.
+M-1, M-2, M-4, M-5/A-6 e B-07 são regras ratificadas para implementação futura; a ratificação não autoriza implementar nem executar migrations.
 
-**Proveniência:** [registro de decisões](historico/DECISOES_E_HISTORICO.md), [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md), [errata 0.6.2](historico/ERANITOR_FASE_0.6.2_REVISAO_CORRETIVA.md) e [evidência de baseline 0.7](historico/ERANITOR_FASE_0.7_ETAPA_1_RELATORIO_VALIDACAO.md). A adoção desta documentação como fonte canônica depende de aprovação humana.
+**Proveniência:** [registro de decisões](historico/DECISOES_E_HISTORICO.md), [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md), [errata 0.6.2](historico/ERANITOR_FASE_0.6.2_REVISAO_CORRETIVA.md) e [evidência de baseline 0.7](historico/ERANITOR_FASE_0.7_ETAPA_1_RELATORIO_VALIDACAO.md). As ratificações P2.0 estão registradas no histórico; outras pendências não são aprovadas por extensão.
 
 ---
 
@@ -35,9 +35,9 @@ Decisões já aprovadas que esta modelagem **não reabre**:
 
 A regra textual “distribuição pelo método dos maiores restos” (`RN-09`) convive, na documentação, com o algoritmo de escore da Fase 0.6 (`D-M4`/`D-M5`) e com a divergência **DIV-09** (“RN-09 diz maiores restos, mas o algoritmo usa `score = N·w_i + Δ_i`”).
 
-M-1 propõe explicitar dois regimes de RN-09 (§7.3). Quando `N < M`, o escore acompanha déficits acumulados da cota nominal `q_i = N·w_i/W`, com teto de uma sessão por matéria em cada execução. Hamilton isolado sobre `N` vagas poderia repetir sempre o mesmo conjunto e deixar matérias sem sessão. Quando `N ≥ M`, a proposta reserva uma sessão por matéria e aplica Hamilton somente ao excedente `K = N−M`, usando apenas a configuração da execução.
+M-1 ratifica dois regimes de RN-09 (§7.3). Quando `N < M`, o escore acompanha déficits acumulados da cota nominal `q_i = N·w_i/W`, com teto de uma sessão por matéria em cada execução. Hamilton isolado sobre `N` vagas poderia repetir sempre o mesmo conjunto e deixar matérias sem sessão. Quando `N ≥ M`, a regra ratificada reserva uma sessão por matéria e aplica Hamilton somente ao excedente `K = N−M`, usando apenas a configuração da execução.
 
-D-M4 preserva a meta afim de referência no primeiro regime. O valor `p_i` não é o escore de seleção, e o teto pode tornar a cota nominal inalcançável (§7.3.1). A interpretação de RN-09 permanece pendente em M-1.
+D-M4 preserva a meta afim de referência no primeiro regime. O valor `p_i` não é o escore de seleção, e o teto pode tornar a cota nominal inalcançável (§7.3.1). A interpretação de RN-09 foi ratificada em M-1 (P2.0).
 
 ---
 
@@ -45,7 +45,7 @@ D-M4 preserva a meta afim de referência no primeiro regime. O valor `p_i` não 
 
 |Símbolo|Significado|Domínio|
 |---|---|---|
-|`M`|matérias vinculadas ao ciclo|`1 ≤ M`; teto proposto de 40 (M-5/A-6, §11.2)|
+|`M`|matérias vinculadas ao ciclo|`1 ≤ M`; teto ratificado de 40 (M-5/A-6, §11.2)|
 |`N`|sessões da execução = disponibilidade semanal em horas|`1 ≤ N ≤ 40`|
 |`D_i`|dificuldade da matéria no ciclo|inteiro `1..5`|
 |`C_i`|quantidade de conteúdo da matéria no ciclo|inteiro `1..5`|
@@ -63,8 +63,8 @@ D-M4 preserva a meta afim de referência no primeiro regime. O valor `p_i` não 
 3. A meta de referência é:
     - `N < M`: `p_i = min(1, q_i + g)`, com `g ≥ 0` único tal que `Σ p_i = N` (D-M4);
     - `N ≥ M`: `p_i = 1 + K·w_i/W`, com `K = N − M` (piso de uma sessão + proporcional ao excedente).
-4. A quantidade de sessões por matéria **não é escolhida pelo usuário**. O cliente envia apenas `D_i`, `C_i` e a ordem. A proposta usa déficits acumulados de `q_i` quando `N < M` e Hamilton sobre o excedente quando `N ≥ M` (§7.3). O valor persistido de `p_i` é apenas referência.
-5. A proposta M-4 usa round-robin como ordem de apresentação, uma sessão por vez, pulando matérias sem saldo (§7.4).
+4. A quantidade de sessões por matéria **não é escolhida pelo usuário**. O cliente envia apenas `D_i`, `C_i` e a ordem. A regra ratificada usa déficits acumulados de `q_i` quando `N < M` e Hamilton sobre o excedente quando `N ≥ M` (§7.3). O valor persistido de `p_i` é apenas referência.
+5. M-4 ratificada usa round-robin como ordem de apresentação, uma sessão por vez, pulando matérias sem saldo (§7.4).
 6. `execucao_materia` congela nome, `D`, `C`, `w`, ordem, meta e quantidade de sessões. Nenhuma leitura de histórico depende de `materia` ou `ciclo_materia`.
 7. Alterações de configuração afetam **somente execuções futuras**; a execução aberta e todo o histórico permanecem intactos.
 8. Ciclo é contínuo: não existe vínculo com semana do calendário, data de início ou fuso. `timestamptz` serve apenas para auditoria.
@@ -247,7 +247,7 @@ Se os nomes reais das colunas divergirem da documentação, a migração de base
 
 |Evento em `ciclo_materia`|Guarda proposta|
 |---|---|
-|INSERT|Bloquear `NEW.ciclo_id` com `FOR UPDATE`; reler atividade após obter o lock; rejeitar ciclo arquivado. Se M-5/A-6 for aprovada, contar vínculos numa consulta separada após obter o lock e rejeitar quando já houver 40.|
+|INSERT|Bloquear `NEW.ciclo_id` com `FOR UPDATE`; reler atividade após obter o lock; rejeitar ciclo arquivado. Conforme M-5/A-6 ratificada, contar vínculos numa consulta separada após obter o lock e rejeitar quando já houver 40.|
 |UPDATE no mesmo ciclo|Bloquear a raiz e verificar atividade. A cardinalidade permanece igual. FKs e uniques ainda se aplicam.|
 |UPDATE que troca `ciclo_id`|Rejeitar a reatribuição. Cada vínculo pertence à lista de um ciclo e nenhum fluxo aprovado precisa movê-lo. Uma operação que altere duas listas usa DELETE e INSERT explícitos, com ambas as raízes bloqueadas na ordem de §6.1.|
 |DELETE|Bloquear `OLD.ciclo_id` e exigir ciclo ativo. A contagem só diminui. O arquivamento remove os vínculos antes de marcar o ciclo inativo.|
@@ -261,7 +261,7 @@ As guardas de atividade e cardinalidade executam em função de trigger `VOLATIL
 
 As garantias se repartem em camadas:
 
-- **banco:** rejeita vínculo em ciclo arquivado (`trg_ciclo_materia_ativa`, com lock `FOR UPDATE`), rejeita o 41º vínculo se M-5/A-6 for aprovada (`trg_ciclo_materia_limite`) e rejeita no `COMMIT` um arquivamento com vínculos remanescentes (`trg_ciclo_arquivado_sem_vinculos`);
+- **banco:** rejeita vínculo em ciclo arquivado (`trg_ciclo_materia_ativa`, com lock `FOR UPDATE`), rejeita o 41º vínculo conforme M-5/A-6 ratificada (`trg_ciclo_materia_limite`) e rejeita no `COMMIT` um arquivamento com vínculos remanescentes (`trg_ciclo_arquivado_sem_vinculos`);
 - **aplicação:** monta `config_arquivada` **antes** de remover os vínculos e os remove na mesma transação (§9.4, passos 5–7), de modo que o JSON reflita a configuração final; valida a lista (`M ≤ 40`) antes de persistir → 400 `VALIDACAO`;
 - **aplicação:** nenhum endpoint aceita escrita em ciclo arquivado (§9.5, §9.6).
 
@@ -292,7 +292,7 @@ As garantias se repartem em camadas:
 - `CHECK (disponibilidade_horas BETWEEN 1 AND 40)`
 - **Índice único parcial** `UNIQUE (ciclo_id) WHERE status = 'EM_ANDAMENTO'` — garante **no máximo uma execução aberta por ciclo**.
 
-**Selagem estrutural (B-07, proposta pendente).** O estado `EM_ANDAMENTO` indica o ciclo de vida. A autorização para montar a composição existe somente na transação inicial. Uma guarda pelo status terminal é necessária e insuficiente sozinha: uma execução aberta e já gerada também deve rejeitar novas linhas filhas.
+**Selagem estrutural explícita e irreversível (B-07, ratificada em P2.0).** O estado `EM_ANDAMENTO` indica o ciclo de vida. A autorização para montar a composição existe somente na transação inicial. Uma guarda pelo status terminal é necessária e insuficiente sozinha: uma execução aberta e já gerada também deve rejeitar novas linhas filhas.
 
 |Alternativa|Garantia e custo|
 |---|---|
@@ -300,7 +300,7 @@ As garantias se repartem em camadas:
 |Selagem explícita na execução|Registra a transição de montagem para composição congelada no pai. Exige campo interno, guarda de transição e verificação diferida de que a montagem não foi publicada incompleta.|
 |Geração encapsulada com privilégio exclusivo de inserção|A entrada controlada cria pai e filhos juntos e o runtime perde o INSERT direto. Evita campo de selagem, mas exige deslocar a fronteira de persistência e demonstrar que nenhuma entrada de escrita autorizada consegue anexar filhos a pais existentes.|
 
-**Recomendação técnica, sujeita à aprovação do schema:** selagem explícita, separada do status de negócio. O pai nasce `EM_ANDAMENTO` e não selado. A única alteração do marcador é de não selado para selado, sem alteração simultânea de outro campo, sob os locks de §6.1. A proposta concede ao runtime apenas a escrita desse campo adicional e o trigger protege a transição unidirecional. Transições para estado terminal e conclusão de sessão exigem a composição selada. Uma verificação diferida enfileirada na criação do pai relê o estado final e rejeita commit sem selagem, inclusive em transação com contagens corretas. O marcador é interno e não altera as respostas da API. Após a selagem, atualizações de status e encerramento e a conclusão de sessões continuam permitidas pelas transições existentes, preservando o marcador selado. A guarda de transição deve distinguir a alteração isolada do marcador dessas atualizações de ciclo de vida. O diferido da criação exige o marcador selado e as três invariantes numéricas no mesmo commit. O runtime recebe INSERT do pai com marcador inicialmente não selado e UPDATE por coluna do marcador, além das permissões de conclusão e encerramento já previstas em §10.4. A selagem não concede UPDATE direto em execucao_materia.
+**Alternativa ratificada em P2.0:** selagem explícita, separada do status de negócio. O pai nasce `EM_ANDAMENTO` e não selado. A única alteração do marcador é de não selado para selado, sem alteração simultânea de outro campo, sob os locks de §6.1. A decisão concede ao runtime apenas a escrita desse campo adicional e o trigger protege a transição unidirecional. Transições para estado terminal e conclusão de sessão exigem a composição selada. Uma verificação diferida enfileirada na criação do pai relê o estado final e rejeita commit sem selagem, inclusive em transação com contagens corretas. O marcador é interno e não altera as respostas da API. Após a selagem, atualizações de status e encerramento e a conclusão de sessões continuam permitidas pelas transições existentes, preservando o marcador selado. A guarda de transição deve distinguir a alteração isolada do marcador dessas atualizações de ciclo de vida. O diferido da criação exige o marcador selado e as três invariantes numéricas no mesmo commit. O runtime recebe INSERT do pai com marcador inicialmente não selado e UPDATE por coluna do marcador, além das permissões de conclusão e encerramento já previstas em §10.4. A selagem não concede UPDATE direto em execucao_materia.
 
 **Índices:**
 
@@ -389,7 +389,7 @@ Não existe `usuario_id` na sessão: o dono é obtido por `sessao → execucao �
 |`trg_execucao_materia_sessoes_check`|idem em `execucao_materia`; `CREATE CONSTRAINT TRIGGER … DEFERRABLE INITIALLY DEFERRED`|mesma validação completa, com a execução identificada por `NEW.execucao_id`/`OLD.execucao_id`.|
 |`trg_execucao_criada`|`AFTER INSERT` em `execucao_ciclo`; `CREATE CONSTRAINT TRIGGER … DEFERRABLE INITIALLY DEFERRED`|mesma validação completa para `NEW.id_execucao`. É a instância que cobre a **criação** da execução: sem ela, inserir só o pai não enfileiraria nenhum evento nas tabelas filhas. Se houver snapshot sem sessões, o evento em `execucao_materia` já enfileira a checagem.|
 
-**Guarda de INSERT nas duas tabelas filhas (B-07).** Antes de inserir, sob READ COMMITTED, bloquear `ciclo` e depois `execucao_ciclo`, revalidar o vínculo com a raiz e reler atividade, status e, quando aplicável, o marcador de selagem sob lock. O serviço segue essa ordem também para selar, concluir ou interromper. Rejeitar a inserção se o ciclo estiver arquivado ou se o pai estiver `CONCLUIDA` ou `INTERROMPIDA`, mesmo para snapshot de zero sessões. Com selagem explícita, também rejeitar quando o pai já estiver selado. Essa condição permite os INSERTs de §7.5 na mesma transação em que o pai nasce, sem permitir anexos após a publicação da execução aberta. FKs e checagens numéricas continuam independentes dessa guarda. A exceção da FK `ON DELETE SET NULL` é um UPDATE restrito e continua válida em execução selada ou terminal (§4.4).
+**Guarda de INSERT nas duas tabelas filhas (B-07).** Antes de inserir, sob READ COMMITTED, bloquear `ciclo` e depois `execucao_ciclo`, revalidar o vínculo com a raiz e reler atividade, status e o marcador de selagem sob lock. O serviço segue essa ordem também para selar, concluir ou interromper. Rejeitar a inserção se o ciclo estiver arquivado ou se o pai estiver `CONCLUIDA` ou `INTERROMPIDA`, mesmo para snapshot de zero sessões. Conforme B-07 ratificada, também rejeitar quando o pai já estiver selado. Essa condição permite os INSERTs de §7.5 na mesma transação em que o pai nasce, sem permitir anexos após a publicação da execução aberta. FKs e checagens numéricas continuam independentes dessa guarda. A exceção da FK `ON DELETE SET NULL` é um UPDATE restrito e continua válida em execução selada ou terminal (§4.4).
 
 As três instâncias chamam a **mesma função de validação**, que reavalia as três invariantes da execução no `COMMIT`. Assim a cobertura não depende de qual tabela recebeu a última escrita da transação.
 
@@ -435,7 +435,7 @@ Os triggers diferidos são o mecanismo escolhido para validar “a soma das linh
 |Execução `CONCLUIDA` com sessões pendentes|**não há constraint de banco** — `trg_execucao_transicao` valida só a máquina de estados (§6.2)|contagem de pendentes na mesma transação do encerramento (§9.3, etapas 9–11); teste obrigatório na Fase 2|
 |`ciclo_materia` inserida/atualizada em ciclo arquivado|`trg_ciclo_materia_ativa` (`BEFORE INSERT OR UPDATE OR DELETE`) bloqueia a linha do `ciclo` com `FOR UPDATE`, reavalia `ativo` sobre a versão comprometida e rejeita (§4.2)|arquivamento monta `config_arquivada` e remove os vínculos na mesma transação (§9.4)|
 |Arquivamento confirmado com vínculos remanescentes|`trg_ciclo_arquivado_sem_vinculos` (`DEFERRABLE INITIALLY DEFERRED`, instâncias em `ciclo` e `ciclo_materia`) rejeita no `COMMIT` qualquer ciclo com `ativo = false` e linhas em `ciclo_materia` (§4.2)|captura do snapshot, `DELETE ciclo_materia`, depois `UPDATE ciclo` (§9.4)|
-|Mais de 40 matérias em um ciclo, se M-5/A-6 for aprovada|`trg_ciclo_materia_limite` (`BEFORE INSERT`) bloqueia a linha do `ciclo` (`FOR UPDATE`), conta os vínculos e rejeita o 41º (§4.2)|validação de lista no backend → 400 `VALIDACAO`; frontend limita a 40; testes 40/41 (M-5)|
+|Mais de 40 matérias em um ciclo, conforme M-5/A-6 ratificada|`trg_ciclo_materia_limite` (`BEFORE INSERT`) bloqueia a linha do `ciclo` (`FOR UPDATE`), conta os vínculos e rejeita o 41º (§4.2)|validação de lista no backend → 400 `VALIDACAO`; frontend limita a 40; testes 40/41 (M-5)|
 |`config_arquivada` diferente da configuração final|`CHECK (ativo OR config_arquivada IS NOT NULL)` garante a presença, não o conteúdo|passos 5–7 de §9.4 montam o JSON a partir da configuração vigente **antes** de remover `ciclo_materia`; o conteúdo não é verificável por constraint porque as linhas são removidas na mesma transação — cobrir com teste de Fase 2|
 |Sessão de matéria de outra execução|FK composta `(execucao_materia_id, execucao_id)`|seleção sempre pela execução|
 |Ordem de matérias duplicada|`UNIQUE (ciclo_id, ordem)`|contiguidade `0..M−1` no serviço|
@@ -505,7 +505,7 @@ As garantias propostas para as sessões têm quatro responsabilidades.
     5. sem referências inconsistentes entre execução, matéria da execução e sessão — FKs de §4.3–§4.5 e uniques `(execucao_id, ordem)` / `(execucao_materia_id, ordem)`, **imediatas**.
     Como qualquer escrita nessas três tabelas aciona a validação completa da execução afetada no `COMMIT` (§4.5), uma transação estruturalmente incompleta **não** é confirmada — independentemente de qual tabela recebeu a última escrita.
 2. **Regra de conclusão — aplicação:** uma execução só pode virar `CONCLUIDA` quando não resta nenhuma sessão pendente. Essa contagem é feita pelo serviço, na mesma transação do encerramento (§9.3, etapas 9–11). **O banco não a impede**: `trg_execucao_transicao` valida apenas a máquina de estados (`EM_ANDAMENTO → CONCLUIDA | INTERROMPIDA`) e `trg_sessao_transicao` impede conclusão fora de execução `EM_ANDAMENTO` — nenhum dos dois verifica “`CONCLUIDA` com pendentes”. Por isso a Fase 2 deve cobrir com teste o encerramento somente com zero pendentes (§12).
-3. **Composição congelada — banco e aplicação:** contagens válidas não provam identidade da composição. Na especificação, o banco deve rejeitar INSERT em pai terminal e, se a selagem explícita for aprovada, em pai selado. O serviço monta todos os filhos, fecha a montagem antes do commit e mantém conclusão e arquivamento separados da montagem (§4.3–§4.5). Os locks permanecem na ordem de §6.1.
+3. **Composição congelada — banco e aplicação:** contagens válidas não provam identidade da composição. Na especificação, o banco deve rejeitar INSERT em pai terminal e em pai selado (B-07 ratificada). O serviço monta todos os filhos, fecha a montagem antes do commit e mantém conclusão e arquivamento separados da montagem (§4.3–§4.5). Os locks permanecem na ordem de §6.1.
 4. **Responsabilidade transacional — aplicação:** a geração insere as `M` linhas de `execucao_materia` e as `N` sessões em um único `COMMIT` (§7.5); a conclusão atualiza a sessão, conta pendentes, encerra e cria a sucessora no mesmo `COMMIT` (§9.3); qualquer falha provoca rollback integral. Os triggers diferidos validam somente no `COMMIT`, depois de toda a geração.
 
 ---
@@ -531,11 +531,11 @@ Use pares `(numerador, denominador)` com `BigInteger` de ponta a ponta no cálcu
 
 Exemplo periódico: `M=3`, `N=1`, três pesos iguais a 1. As metas são `1/3` cada, somando exatamente 1. A persistência produz `0.333333` para cada meta, soma `0.999999`. No primeiro ordinal os escores empatam e D-D3 resolve pela ordem do usuário. Há exatamente uma sessão, e o resíduo decimal não participa da alocação seguinte.
 
-`p_i` é a meta de referência congelada. As contagens da execução vêm do algoritmo de §7.3. A interpretação de RN-09 continua sujeita a M-1.
+`p_i` é a meta de referência congelada. As contagens da execução vêm do algoritmo de §7.3. A interpretação de RN-09 segue M-1 ratificada.
 
 ### 7.3 Alocação inteira por regime
 
-A proposta tem dois regimes determinísticos com `Σ s_i = N`. M-1 cobre a interpretação de RN-09. Nos empates do critério principal, a sequência preserva D-D3 do [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md): ordem do usuário crescente, peso decrescente, ID crescente. A redação anterior da modelagem colocava o peso antes da ordem.
+M-1 ratificada define dois regimes determinísticos com `Σ s_i = N`. M-1 cobre a interpretação de RN-09. Nos empates do critério principal, a sequência preserva D-D3 do [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md): ordem do usuário crescente, peso decrescente, ID crescente. A redação anterior da modelagem colocava o peso antes da ordem.
 
 #### 7.3.1 Regime `N < M` — déficits nominais acumulados
 
@@ -576,7 +576,7 @@ Esse é o método dos maiores restos aplicado ao **excedente** `K`, precedido do
 
 ### 7.4 Ordem das sessões
 
-Se M-4 for ratificada, com os saldos `s_i`, emitir as sessões em **round-robin** na ordem das matérias:
+Conforme M-4 ratificada, com os saldos `s_i`, emitir as sessões em **round-robin** na ordem das matérias:
 
 ```
 enquanto faltar sessão:
@@ -586,7 +586,7 @@ enquanto faltar sessão:
 
 Cada rodada percorre a mesma ordem e emite uma sessão por matéria com saldo. O resultado é determinístico para a mesma ordem e os mesmos saldos iniciais. A sequência contém exatamente `N` sessões, preserva a contagem de cada matéria e usa posições globais contíguas de `0` até `N−1`. A ordem serve à apresentação.
 
-Dentro de uma rodada cada matéria aparece no máximo uma vez. Se a última matéria emitida em uma rodada reaparece como primeira emissão da rodada seguinte, todas as anteriores a ela já esgotaram seu saldo e todas as posteriores já tinham saldo zero na rodada anterior. Portanto, nessa fronteira apenas a matéria repetida ainda tem saldo. Isso não implica minimizar repetições no arranjo completo: com contagens `[1,3,1]` na ordem A, B, C, o resultado é `A B C B B`. A sequência `B A B C B` mostra que seria possível evitar essa repetição com outra ordenação. A proposta M-4 preserva o round-robin descrito acima.
+Dentro de uma rodada cada matéria aparece no máximo uma vez. Se a última matéria emitida em uma rodada reaparece como primeira emissão da rodada seguinte, todas as anteriores a ela já esgotaram seu saldo e todas as posteriores já tinham saldo zero na rodada anterior. Portanto, nessa fronteira apenas a matéria repetida ainda tem saldo. Isso não implica minimizar repetições no arranjo completo: com contagens `[1,3,1]` na ordem A, B, C, o resultado é `A B C B B`. A sequência `B A B C B` mostra que seria possível evitar essa repetição com outra ordenação. M-4 ratificada preserva o round-robin descrito acima.
 
 ### 7.5 Persistência
 
@@ -595,8 +595,8 @@ Na mesma transação:
 1. inserir `execucao_ciclo` (`numero = anterior + 1`, status `EM_ANDAMENTO`, snapshots de versão/época/`N`);
 2. inserir **todas** as `M` linhas de `execucao_materia`, inclusive as com `sessoes_planejadas = 0`;
 3. inserir as `N` linhas de `sessao_ciclo`;
-4. efetuar a selagem estrutural antes de expor a execução a leituras ou avançar seu estado (§4.3). Na opção recomendada, marcar a composição como selada depois de persistir os filhos;
-5. os triggers diferidos validam as três invariantes no `COMMIT` (§4.5). Na opção recomendada, o evento no pai também exige a selagem antes do commit.
+4. efetuar a selagem estrutural antes de expor a execução a leituras ou avançar seu estado (§4.3). Conforme B-07 ratificada, marcar a composição como selada depois de persistir os filhos;
+5. os triggers diferidos validam as três invariantes no `COMMIT` (§4.5). Conforme B-07 ratificada, o evento no pai também exige a selagem antes do commit.
 
 ---
 
@@ -769,14 +769,14 @@ A repetição da conclusão da última sessão deve retornar a execução sucess
 7. Marcar o ciclo inativo, preencher a data e persistir o snapshot capturado.
 8. Confirmar. O diferido exige ausência de vínculos se o ciclo terminou inativo. Uma falha reverte também a interrupção. O arquivamento nunca cria sucessora.
 
-O banco deve adquirir os locks de §6.1 para os guardas de escrita, vedar nova execução em ciclo arquivado e impedir INSERT em snapshots ou sessões de pai terminal ou de ciclo arquivado. Na proposta de selagem, a composição já está congelada antes de entrar neste fluxo. As guardas de UPDATE na execução e na sessão rejeitam alterações num ciclo inativo, inclusive se existir execução aberta inconsistente. A FK pode anular somente `materia_id` no snapshot após exclusão da matéria (§4.4). O serviço é responsável por montar o JSON fiel e interromper a execução aberta sob D-N7.
+O banco deve adquirir os locks de §6.1 para os guardas de escrita, vedar nova execução em ciclo arquivado e impedir INSERT em snapshots ou sessões de pai terminal ou de ciclo arquivado. Com B-07 ratificada, a composição já está congelada antes de entrar neste fluxo. As guardas de UPDATE na execução e na sessão rejeitam alterações num ciclo inativo, inclusive se existir execução aberta inconsistente. A FK pode anular somente `materia_id` no snapshot após exclusão da matéria (§4.4). O serviço é responsável por montar o JSON fiel e interromper a execução aberta sob D-N7.
 
 9. Segundo `DELETE` → 404 (não há mais ciclo ativo).
 
 ### 9.5 Leitura
 
 - `GET /ciclos/atual`: consulta escopada por `usuario_id` e `ativo=true`; sem locks. Retorna 204 se não houver. A composição da resposta segue a estratégia de consistência definida em `api-contract.md` §3.3 (uma única instrução de leitura).
-- Expor `config_arquivada` no histórico é a proposta A-8, pendente no [contrato](api-contract.md#8-riscos-e-decisões-pendentes). A persistência do snapshot decorre de D-N6.
+- Expor `config_arquivada` no histórico segue A-8 ratificada no [contrato](api-contract.md#8-riscos-e-decisões-pendentes). A persistência do snapshot decorre de D-N6.
 - Histórico: sempre junta `ciclo`/`execucao` com `usuario_id`; execução de outro usuário → 404 (D-S4), nunca 403.
 - Nenhuma leitura usa `ciclo_materia` para montar execução histórica; usa o snapshot `execucao_materia`.
 
@@ -822,7 +822,7 @@ A escolha técnica segue em aberto: validar V1 contra o baseline histórico e re
 ### 10.4 Privilégios
 
 - As novas tabelas devem ficar inacessíveis aos papéis de acesso público. V4 deve conter revogação explícita como defesa em profundidade. Confirmar ACLs efetivas no ambiente autorizado. O ensaio histórico da Fase 0.7 não confirma aplicação em produção.
-- Papel de runtime: `SELECT` e `INSERT` nas cinco tabelas, `USAGE` nas sequences, `UPDATE` somente para campos de configuração e arquivamento de `ciclo`, `execucao_ciclo.status/encerrada_em` e `sessao_ciclo.concluida_em`. Conceder `DELETE` apenas em `ciclo_materia` para substituição e arquivamento. O ajuste referencial no snapshot decorre da FK. Os triggers complementam as permissões.
+- Papel de runtime: `SELECT` e `INSERT` nas cinco tabelas, `USAGE` nas sequences, `UPDATE` somente para campos de configuração e arquivamento de `ciclo`, `execucao_ciclo.status/encerrada_em` e do marcador de selagem (somente transição isolada e irreversível de §4.3) e `sessao_ciclo.concluida_em`. Conceder `DELETE` apenas em `ciclo_materia` para substituição e arquivamento. O ajuste referencial no snapshot decorre da FK. Os triggers complementam as permissões.
 - O papel das migrations possui as tabelas ou tem privilégio equivalente e é distinto do papel de runtime.
 - Os privilégios dos papéis administrativos existentes ficam fora do escopo do módulo.
 
@@ -832,18 +832,18 @@ A escolha técnica segue em aberto: validar V1 contra o baseline histórico e re
 
 ### 11.1 Decisões tomadas nesta modelagem
 
-|#|Decisão|Motivo|Precisa de ratificação?|
+|#|Decisão|Motivo|Status de ratificação|
 |---|---|---|---|
-|M-1|RN-09: em `N < M`, déficits acumulados de `q_i` com teto de 1; em `N ≥ M`, piso de 1 e Hamilton sobre o excedente da execução (§7.3)|Preserva o escore nominal apenas no primeiro regime e especifica o tratamento independente do excedente no segundo|**sim** — pendente de aprovação humana: ratificar a leitura de RN-09|
-|M-2|`execucao_materia.sessoes_planejadas` = quantidade **real** gerada (não `⌈p_i⌉`)|`Σ⌈p_i⌉` pode ser diferente de `N`; o snapshot deve refletir a execução; **recomendação:** mantê-la como inteiro exato que soma N|**sim** — pendente: corrige a anotação da Fase 0.6|
+|M-1|RN-09: em `N < M`, déficits acumulados de `q_i` com teto de 1; em `N ≥ M`, piso de 1 e Hamilton sobre o excedente da execução (§7.3)|Preserva o escore nominal apenas no primeiro regime e especifica o tratamento independente do excedente no segundo| **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
+|M-2|`execucao_materia.sessoes_planejadas` = quantidade **real** gerada (não `⌈p_i⌉`)|`Σ⌈p_i⌉` pode ser diferente de `N`; o snapshot deve refletir a execução; a decisão ratificada a mantém como inteiro exato que soma N| **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
 |M-3|A primeira execução é criada dentro do `POST /ciclos`|não existe ciclo ativo sem execução; evita estado intermediário|não (decorrência do fluxo)|
-|M-4|Ordem das sessões em round-robin|determinismo e distribuição visual; não altera cotas; **recomendação:** manter round-robin tratado apenas como ordem de apresentação (§7.4)|**sim** — pendente (decisão de produto)|
-|M-5|Limite operacional `M ≤ 40`, aplicado de forma única em todas as camadas (§11.2); **consolidado com a decisão A-6** do `api-contract.md` (§8.1)|sem limite não há teto de payload nem de UI; D-N4 usa `M=40` como pior caso|**sim** — pendente: a Fase 0.6 usou 40 como cenário, sem ratificar o teto; ratificar o limite único e a rejeição em 400 `VALIDACAO`|
+|M-4|Ordem das sessões em round-robin|determinismo e distribuição visual; não altera cotas; a decisão ratificada mantém round-robin apenas como ordem de apresentação (§7.4)| **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
+|M-5|Limite operacional `M ≤ 40`, aplicado de forma única em todas as camadas (§11.2); **consolidado com a decisão A-6** do `api-contract.md` (§8.1)|sem limite não há teto de payload nem de UI; D-N4 usa `M=40` como pior caso| **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
 |M-6|`execucao_materia` como quinta tabela|ver §3.1|não (necessidade técnica)|
 
 ### 11.2 Limite de matérias
 
-O [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md#aplicação-na-p11) usa `M=40` no cenário de payload. Esse cenário não aprova um teto de domínio. M-5/A-6 propõe um limite único, `M ≤ 40`, a aplicar nas quatro camadas se ratificado:
+O [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md#aplicação-na-p11) usa `M=40` no cenário de payload. Esse cenário não aprova um teto de domínio. M-5/A-6 foi ratificada em P2.0: limite único `M ≤ 40` nas quatro camadas, ainda sem implementação:
 
 - **backend:** `@Size(max = 40)` no request e validação de serviço; acima do limite → 400 `VALIDACAO`, nada é persistido;
 - **banco:** trigger `trg_ciclo_materia_limite` (`BEFORE INSERT` em `ciclo_materia`) bloqueia a linha do `ciclo` (`FOR UPDATE`), conta os vínculos **depois** do lock e rejeita o 41º — inclusive por SQL direto e em concorrência (§4.2); além dele, os `CHECK`s cobrem `disponibilidade_horas` 1–40, `sessoes_planejadas` 0–40 e `meta_sessoes ≤ 40`;
@@ -869,11 +869,11 @@ Se o produto quiser permitir mais, todas as camadas devem ser revistas em conjun
 
 ## 12. Checklist para iniciar a Fase 2
 
-- [ ] Ratificar M-1 — leitura de RN-09 por regime (§7.3).
-- [ ] Validar e decidir a proposta de selagem estrutural do schema (B-07, §4.3).
-- [ ] Ratificar M-2 — `sessoes_planejadas` = quantidade real gerada (não `⌈p_i⌉`).
-- [ ] Ratificar M-4 — ordem das sessões em round-robin, apenas como apresentação (§7.4).
-- [ ] Ratificar M-5 — limite `M ≤ 40` em backend, banco, frontend e testes (consolidado com A-6 do contrato).
+- [x] Ratificar M-1 — leitura de RN-09 por regime (§7.3). (P2.0, 2026-12-08.)
+- [x] Ratificar B-07 — selagem estrutural explícita e irreversível (§4.3), P2.0 em 2026-12-08; validação de runtime pendente.
+- [x] Ratificar M-2 — `sessoes_planejadas` = quantidade real gerada (não `⌈p_i⌉`). (P2.0, 2026-12-08.)
+- [x] Ratificar M-4 — ordem das sessões em round-robin, apenas como apresentação (§7.4). (P2.0, 2026-12-08.)
+- [x] Ratificar M-5 — limite `M ≤ 40` em backend, banco, frontend e testes (consolidado com A-6 do contrato). (P2.0, 2026-12-08.)
 - [ ] Confirmar que `materia` não possui `conteudo`/`peso` e que `D`/`C` ficam em `ciclo_materia`.
 - [ ] Introduzir Flyway e validar V1 conforme os requisitos de baseline de §10.3.
 - [ ] Configurar `ddl-auto=validate` em todos os ambientes.
@@ -894,7 +894,7 @@ Usar transações reais e verificar o resultado após commit ou rollback em uma 
 |Execução sem filhos|Inserir apenas a execução com N positivo. O commit falha pelo evento no pai e nenhuma linha fica persistida.|
 |Contagens divergentes|Em casos separados, gravar total de sessões diferente de N, soma planejada diferente de N e totais globais corretos com contagem por matéria incorreta. Incluir pai com snapshot sem sessões e variar a última tabela escrita. O commit falha em cada caso.|
 |Associação incorreta|Apontar sessão para snapshot de outra execução e vínculo para matéria de outro usuário. A FK composta imediata rejeita cada escrita.|
-|Cardinalidade|Condicionado a M-5/A-6. Com 39 vínculos, T1 e T2 inserem matérias distintas sob READ COMMITTED. Observar T2 bloqueada, confirmar T1 e verificar que T2 falha e ficam 40. Cobrir lote que tente chegar a 41, substituição integral por 40, remoção seguida de inserção, UPDATE no mesmo ciclo e rejeição de reatribuição. Verificar rejeição de escrita em REPEATABLE READ e SERIALIZABLE.|
+|Cardinalidade|Conforme M-5/A-6 ratificada. Com 39 vínculos, T1 e T2 inserem matérias distintas sob READ COMMITTED. Observar T2 bloqueada, confirmar T1 e verificar que T2 falha e ficam 40. Cobrir lote que tente chegar a 41, substituição integral por 40, remoção seguida de inserção, UPDATE no mesmo ciclo e rejeição de reatribuição. Verificar rejeição de escrita em REPEATABLE READ e SERIALIZABLE.|
 |Arquivamento versus vínculo|Forçar ambas as ordens de aquisição da raiz. Arquivamento primeiro rejeita o INSERT em espera. INSERT primeiro entra no snapshot final capturado pelo arquivamento. Em ambos os casos o ciclo arquivado termina sem vínculos. Cobrir rollback do arquivamento, que libera o INSERT, e UPDATE direto que arquive deixando vínculos, que falha no commit.|
 |Arquivo imutável|Tentar reativar, mudar JSON, data ou dono, fazer UPDATE sem mudança, apagar a linha arquivada e inserir vínculo, execução, snapshot ou sessão. Verificar rejeição e preservação das linhas. Tentar apagar usuário com ciclos e verificar RESTRICT. Excluir matéria desvinculada e conferir que apenas a referência histórica fica nula.|
 |Conclusão com pendentes|Concluir uma sessão quando restam outras. Verificar execução aberta e ausência de sucessora. Na última conclusão verificar exatamente uma sucessora e zero pendentes na anterior. A regra de encerramento é de serviço.|
@@ -903,11 +903,11 @@ Usar transações reais e verificar o resultado após commit ou rollback em uma 
 |Cálculo e escala|Verificar razões periódicas, empate de critério principal resolvido por D-D3 mesmo com pesos diferentes, ordinal exato acima do alcance de long nos testes de cálculo, soma racional N e alocação inteira N nos dois regimes. Persistir `1/3` e um empate decimal em meio passo (por exemplo `1/128 → 0.007813`), reler com escala 6 e verificar JSON sem novo arredondamento. Validar meta e alocação separadamente com o resíduo esperado.|
 |Regimes de alocação (M-1)|Para `N < M`, usar cotas `[4/3,1/3,1/3]` e verificar o teto e a evolução do déficit nominal. Para `N ≥ M`, variar `n` e os totais prévios com entradas atuais iguais e verificar saída idêntica, inclusive `N=M` com uma sessão por matéria.|
 |Privilégios e transições após selagem|Usar o papel de runtime para gerar, validar e selar atomicamente. Concluir sessões e encerrar a execução mantendo o marcador selado. Rejeitar tentativa de desselar e UPDATE direto do snapshot. Verificar a exceção referencial com exclusão autorizada da matéria. Falha na validação diferida deve reverter pai, filhos e marcador juntos.|
-|Montagem e selagem|Inserir pai aberto, snapshots (incluindo um com zero sessões) e sessões em uma transação, selar e confirmar. Com o desenho recomendado, repetir com totais válidos sem selar e esperar rejeição no commit. Tentar reabrir a montagem ou concluir sessão antes da selagem e esperar rejeição.|
+|Montagem e selagem|Inserir pai aberto, snapshots (incluindo um com zero sessões) e sessões em uma transação, selar e confirmar. Conforme B-07 ratificada, repetir com totais válidos sem selar e esperar rejeição no commit. Tentar reabrir a montagem ou concluir sessão antes da selagem e esperar rejeição.|
 |Anexo posterior ao snapshot ou às sessões|Tentar INSERT nas duas tabelas filhas após commit da geração ainda em `EM_ANDAMENTO`, depois em `CONCLUIDA` e `INTERROMPIDA`, com ciclo ativo. Para o snapshot usar matéria nova com zero sessões, preservando os totais. Esperar rejeição imediata pela guarda, com a composição anterior intacta. Verificar que a FK ainda pode anular apenas `materia_id`.|
 |Anexo concorrente à montagem e ao encerramento|Manter o lock da raiz durante a montagem e selagem. Após a confirmação, a segunda transação tenta anexar e vê o pai selado. Se a montagem abortar, não há pai ao qual anexar. Repetir durante conclusão e interrupção e esperar rejeição ao revalidar o pai terminal. Registrar a ordem raiz → execução e o estado final em conexão independente.|
 
-### 12.2 Casos de ordenação (B-06, condicionados a M-4)
+### 12.2 Casos de ordenação (B-06, M-4 ratificada)
 
 Testes futuros da função de ordenação. Usar ordem fixa A, B, C e comparar a sequência completa.
 

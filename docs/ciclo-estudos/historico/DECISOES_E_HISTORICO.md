@@ -27,3 +27,22 @@ Extrato de `DECISOES_E_HISTORICO.md`, §3.1–3.1.1, linhas 38–62, de 29/11/20
 ## P1.1
 
 A [modelagem](../modelagem.md) e o [contrato REST](../api-contract.md) deste repositório são a fonte canônica **proposta** para o desenvolvimento futuro. A adoção depende de aprovação humana. O código continua sendo a evidência do estado implementado. Os checklists desses documentos registram as pendências atuais. A [evidência da Fase 0.7](ERANITOR_FASE_0.7_ETAPA_1_RELATORIO_VALIDACAO.md) registra o escopo do baseline histórico.
+
+## P2.0 — Ratificação humana e preparação (2026-12-08)
+
+Fonte: diretiva humana `AGENT_TO_AGENT / PHASE_PREPARATION / P2.0`, recebida nesta sessão, branch `docs/study-cycle-p1.1`, HEAD de referência `2809a7ad5ebeb42ee51d5888605feafe94332b7b`. O estado de proposta em P1.1 acima é preservado como proveniência; a tabela abaixo registra a ratificação posterior nas fontes canônicas.
+
+| ID | Decisão ratificada | Estado |
+|---|---|---|
+| M-1 | RN-09 por regime: déficit nominal com teto em N<M; piso de um e Hamilton no excedente em N≥M | Ratificada; não implementada/testada |
+| M-2 | `sessoes_planejadas` é a quantidade real gerada, com soma N | Ratificada; não implementada/testada |
+| M-4 | Round-robin determinístico como apresentação, sem promessa de minimizar repetições | Ratificada; não implementada/testada |
+| M-5/A-6 | Limite único M≤40; 41 rejeitado com 400 VALIDACAO sem persistência; quatro camadas | Ratificada; não implementada/testada |
+| A-8 | `configArquivada` aditivo no resumo histórico, nulo no ativo, inclusive legado sem execuções | Ratificada; não implementada/testada |
+| B-07 | Selagem estrutural explícita e irreversível, separada do status; commit exige selagem e invariantes; sem anexos posteriores | Ratificada; não implementada/testada |
+
+Não há autorização para implementação, migrations executáveis, mutação de produção, commit, push, merge ou deploy. Nenhuma outra decisão de produto foi aprovada. Retenção/expurgo de conta e requisitos operacionais de baseline continuam pendentes. O [plano P2](../plano-implementacao.md) registra pré-requisitos e critérios; P2.0 depende de validação independente antes de ser declarada concluída.
+
+### Publicação documental P2.0
+
+A diretiva humana posterior `DOCUMENTATION_FINALIZATION / P2.0` autorizou commit e push dos quatro arquivos Markdown listados na diretiva (três documentos existentes e um plano novo), para revisão do supervisor no GitHub. Essa autorização substitui apenas a vedação inicial de commit/push acima; implementação, produção, merge e deploy continuam proibidos. A revisão independente permanece pendente.

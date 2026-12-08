@@ -2,11 +2,11 @@
 ## Contrato da API REST
 
 **Data:** 2026-12-02
-**Status:** proposta de contrato para avaliação humana. Os exemplos representam o comportamento proposto.
+**Status:** contrato documental com M-1, M-2, M-4, M-5/A-6 e A-8 ratificadas pela diretiva humana P2.0 em 2026-12-08. Exemplos especificam comportamento futuro, ainda não implementado nem validado em runtime.
 
 **Documento irmão:** [modelagem](modelagem.md), com as constraints e os fluxos transacionais.
 
-**Proveniência:** [registro de decisões](historico/DECISOES_E_HISTORICO.md), [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md) e [errata 0.6.2](historico/ERANITOR_FASE_0.6.2_REVISAO_CORRETIVA.md). A adoção como fonte canônica depende de aprovação humana. Cada decisão pendente permanece identificada em §8.
+**Proveniência:** [registro de decisões](historico/DECISOES_E_HISTORICO.md), [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md) e [errata 0.6.2](historico/ERANITOR_FASE_0.6.2_REVISAO_CORRETIVA.md). As ratificações P2.0 estão registradas no histórico. As demais pendências permanecem identificadas em §8.
 
 ---
 
@@ -91,8 +91,8 @@ O backend usa `record` para DTOs, `Long` para IDs e `Integer` para validações 
 | `MateriaExecucaoResponseDTO` | snapshot por matéria |
 | `SessaoResponseDTO` | sessão individual |
 | `ConclusaoSessaoResponseDTO` | resposta da conclusão |
-| `ResumoCicloResponseDTO` | item do histórico de ciclos, com `configArquivada` se A-8 for aprovada |
-| `ConfigArquivadaResponseDTO` | configuração final de ciclo arquivado, proposta A-8 (§5.6) |
+| `ResumoCicloResponseDTO` | item do histórico de ciclos, com `configArquivada` conforme A-8 ratificada |
+| `ConfigArquivadaResponseDTO` | configuração final de ciclo arquivado, A-8 ratificada (§5.6) |
 | `ResumoExecucaoResponseDTO` | item do histórico de execuções e sucessora |
 | `DetalheExecucaoResponseDTO` | detalhe do histórico |
 | `PaginaResponseDTO<T>` | envelope de paginação |
@@ -111,7 +111,7 @@ A política de quais campos aparecem como `null` e quais são omitidos difere en
 | **Sucesso** | `encerradaEm` | **Enquanto a execução estiver em andamento** (`status = EM_ANDAMENTO`) | Aparece como `null` (não omitido) |
 | **Sucesso** | `materiaId` | Quando matéria foi excluída (snapshot preserva nome) | Aparece como `null` (não omitido) |
 | **Sucesso** | `proximaExecucao` | **Enquanto a execução atual possuir sessões pendentes** (`sessoesConcluidas < totalSessoes`) | Aparece como `null` (não omitido) |
-| **Sucesso (proposta A-8)** | `configArquivada` | **Enquanto o ciclo estiver ativo** (`ativo = true`) | Aparece como `null` (não omitido) |
+| **Sucesso (A-8 ratificada)** | `configArquivada` | **Enquanto o ciclo estiver ativo** (`ativo = true`) | Aparece como `null` (não omitido) |
 | **Erro** | `status`, `code`, `message`, `timestamp` | nunca são nulos | **Sempre presentes** no envelope |
 | **Erro** | `details`, `errors` | quando não há payload de detalhe nem lista de erros | **Omitidos** do JSON (`@JsonInclude(NON_NULL)`); o contrato não os promete como sempre presentes |
 
@@ -126,7 +126,7 @@ No PostgreSQL, o isolamento `READ COMMITTED` (padrão) faz **cada declaração**
 **Armadilhas a evitar na alternativa "uma única query JOIN":**
 
 - Um encadeamento de `LEFT JOIN`s entre as cinco tabelas **multiplica as linhas intermediárias**: a lista de configuração (`ciclo_materia`, `M` linhas) cruzada com as sessões (`sessao_ciclo`, `N` linhas) produz até `M_config × N_exec` linhas desse cruzamento (1.600 com ambos iguais a 40) para um resultado final de poucas centenas de campos. A contagem `M_config + M_exec + N_exec` descreve o **payload lógico** (matérias da configuração + matérias do snapshot + sessões), não as linhas produzidas pelo JOIN.
-- O critério de 64 KB está preservado no [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md#aplicação-na-p11). A proposta atual define cardinalidade lógica de `M_config + M_exec + N_exec` itens, até 120 se M-5/A-6 for aprovada. A configuração vigente pode ter tamanho diferente do snapshot. Nomes e codificação podem variar, e o contrato carece de orçamento de bytes aprovado.
+- O critério de 64 KB está preservado no [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md#aplicação-na-p11). A proposta atual define cardinalidade lógica de `M_config + M_exec + N_exec` itens, até 120 conforme M-5/A-6 ratificada. A configuração vigente pode ter tamanho diferente do snapshot. Nomes e codificação podem variar, e o contrato carece de orçamento de bytes aprovado.
 
 **Estratégia recomendada: uma única instrução com CTEs/subconsultas e agregação.**
 
@@ -254,13 +254,13 @@ Implementação proposta: `@Query(nativeQuery = true)` com CTEs e `json_agg`, ou
 ### 4.2 Regras de leitura
 
 1. `materias` (topo) vem de `ciclo_materia`: é a **configuração vigente**, usada pela tela de edição.
-2. `execucaoAtual.materias` e `execucaoAtual.sessoes` vêm de `execucao_materia`/`sessao_ciclo`: constituem a composição congelada ao publicar a execução aberta. A [selagem explícita no banco](modelagem.md#43-execucao_ciclo) é uma proposta interna pendente, sem alteração do payload.
+2. `execucaoAtual.materias` e `execucaoAtual.sessoes` vêm de `execucao_materia`/`sessao_ciclo`: constituem a composição congelada ao publicar a execução aberta. A [selagem explícita no banco](modelagem.md#43-execucao_ciclo) é uma decisão B-07 ratificada, sem alteração do payload.
 3. Se o usuário alterou `D`, `C`, `N` ou a lista durante a execução, as duas listas podem divergir. Isso é intencional; a UI deve indicar “as alterações valem a partir da próxima execução”.
 4. `execucaoAtual` é sempre `EM_ANDAMENTO`. Execução `CONCLUIDA` ou `INTERROMPIDA` só aparece no histórico.
 5. `sessoes` é ordenada por `ordem`; matérias por `ordem`.
 6. `sessoesConcluidas` é contagem derivada (`concluida_em IS NOT NULL`), não coluna.
 7. `metaSessoes` é o valor de `p_i` **já persistido** em `NUMERIC(8,6)` — convertido na gravação com `HALF_UP`, o **único** arredondamento do fluxo (modelagem §4.4). O DTO recebe esse valor do banco e a serialização **preserva as 6 casas, sem re-arredondar**; o cliente apenas exibe (2 casas na UI) e **nunca** recalcula nem reenvia esse número. A soma dos valores exibidos pode diferir de `disponibilidadeHoras` por arredondamento residual; isso não é erro (modelagem §4.4).
-8. A proposta M-2 usa em `sessoesPlanejadas` a quantidade **real** gerada na execução (`Σ = N`). Os exemplos seguem essa proposta pendente. A anotação histórica `⌈p_i⌉` consta no [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md#aplicação-na-p11).
+8. M-2 ratificada usa em `sessoesPlanejadas` a quantidade **real** gerada na execução (`Σ = N`). Os exemplos seguem a decisão ratificada, ainda não implementada. A anotação histórica `⌈p_i⌉` consta no [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md#aplicação-na-p11).
 
 ### 4.3 Ausência de ciclo
 
@@ -472,7 +472,7 @@ A `proximaExecucao` da resposta é localizada pelo critério da modelagem §9.3.
 
 ### 5.6 `GET /ciclos/historico?page=0&size=10`
 
-Lista paginada de **resumos de ciclos** do usuário, ativos e arquivados. O exemplo e as regras de `configArquivada` nesta seção ilustram A-8, que aguarda aprovação. A persistência do snapshot interno segue D-N6.
+Lista paginada de **resumos de ciclos** do usuário, ativos e arquivados. O exemplo e as regras de `configArquivada` nesta seção ilustram A-8, ratificada em P2.0. A persistência do snapshot interno segue D-N6.
 
 | Query | Tipo | Default | Regra |
 |---|---|---|---|
@@ -529,8 +529,8 @@ Lista paginada de **resumos de ciclos** do usuário, ativos e arquivados. O exem
 - Nunca embute `execucoes[]`.
 - Histórico vazio (usuário sem ciclos) → `200` com `content: []`, `totalElements: 0`, `totalPages: 0`.
 - `ultimaExecucaoEm`/`ultimaExecucaoNumero` são `null` quando o ciclo não tem execução (não deve ocorrer em ciclo ativo, mas é possível em dados legados/arquivados).
-- Se A-8 for aprovada, `configArquivada` será `null` enquanto o ciclo estiver ativo; para ciclo arquivado, é o JSON gravado em `config_arquivada` no momento do arquivamento (modelagem §9.4) e é a **única** forma de ler a configuração final do ciclo — o detalhe de execução (§5.8) mostra o snapshot daquela execução, que pode divergir se a configuração mudou depois dela (ex.: `PUT /ciclos/atual` durante a execução aberta).
-- A proposta A-8 inclui `configArquivada` mesmo quando o ciclo não tem execuções (dado legado): o campo pertence ao `ciclo`, não às execuções; nesse caso `totalExecucoes = 0` e `ultimaExecucao*` permanecem nulos.
+- Conforme A-8 ratificada, `configArquivada` será `null` enquanto o ciclo estiver ativo; para ciclo arquivado, é o JSON gravado em `config_arquivada` no momento do arquivamento (modelagem §9.4) e é a **única** forma de ler a configuração final do ciclo — o detalhe de execução (§5.8) mostra o snapshot daquela execução, que pode divergir se a configuração mudou depois dela (ex.: `PUT /ciclos/atual` durante a execução aberta).
+- A-8 ratificada inclui `configArquivada` mesmo quando o ciclo não tem execuções (dado legado): o campo pertence ao `ciclo`, não às execuções; nesse caso `totalExecucoes = 0` e `ultimaExecucao*` permanecem nulos.
 - Todo o endpoint é escopado por `usuario_id` (§2.3): ciclo inexistente ou de outro usuário → **404**, nunca 403 (D-S4) — vale também para a leitura de `configArquivada`.
 - Não há `204` para lista vazia.
 
@@ -644,7 +644,7 @@ Detalhe imutável de uma execução, lido **exclusivamente** de `execucao_ciclo`
 - Execução `INTERROMPIDA` → `200`, somente leitura, com pendentes marcadas como `concluida: false`.
 - `materiaId` pode ser `null` quando a matéria original foi excluída; `nome` e demais campos do snapshot permanecem.
 - O detalhe **não** consulta `materia` nem `ciclo_materia`.
-- Leitura sem paginação ou filtro. O detalhe tem `M_exec + N_exec` itens nas listas, até 80 se M-5/A-6 for aprovada. O total `M_config + M_exec + N_exec` é do ciclo atual (§3.3).
+- Leitura sem paginação ou filtro. O detalhe tem `M_exec + N_exec` itens nas listas, até 80 conforme M-5/A-6 ratificada. O total `M_config + M_exec + N_exec` é do ciclo atual (§3.3).
 
 ---
 
@@ -652,7 +652,7 @@ Detalhe imutável de uma execução, lido **exclusivamente** de `execucao_ciclo`
 
 ### 6.1 Requests
 
-As validações de teto da lista neste exemplo dependem da ratificação de M-5/A-6.
+As validações de teto seguem M-5/A-6 ratificada, ainda sem implementação.
 
 ```java
 public record ConfiguracaoCicloRequestDTO(
@@ -681,7 +681,7 @@ public record MateriaConfiguracaoRequestDTO(
 
 ### 6.2 Responses
 
-A inclusão de `configArquivada` no resumo e o DTO correspondente exemplificam a proposta A-8.
+A inclusão de `configArquivada` no resumo e o DTO correspondente exemplificam A-8 ratificada.
 
 ```java
 public record CicloAtualResponseDTO(
@@ -898,7 +898,7 @@ Legenda de status: **ratificada** = decidida e marcada no checklist; **pendente*
 | A-5 | Controle otimista de versão no PUT | confirmado: **não** implementar no MVP. A modelagem usa lock pessimista `FOR UPDATE` no ciclo, que serializa as escritas suficientemente para a Fase 1; `versaoExpected` foi avaliado e adiado para a Fase 2. | **ratificada** (§8.2) |
 | A-6 | Limite `M ≤ 40` | **consolidada em M-5** (§8.1): decisão única sobre o limite, com as quatro camadas de aplicação (backend, banco, frontend, testes). | ver M-5 |
 | A-7 | Arquivar com `descartarPendentes=true` mantém pendentes no histórico | D-N7; a UI precisa explicar o comportamento | **não** |
-| A-8 | Acesso à configuração arquivada sem `GET /ciclos/historico/{cicloId}` | **proposta.** A versão anterior desta documentação afirmava que a configuração final era acessível pelos endpoints existentes, mas nenhum endpoint expunha `config_arquivada`: o detalhe de execução (§5.8) só mostra o snapshot daquela execução, que pode divergir da configuração final quando houve `PUT` durante a execução aberta. Solução técnica: campo aditivo `configArquivada` em `ResumoCicloResponseDTO` (§5.6, §6.2), `null` enquanto o ciclo estiver ativo, escopado por `usuario_id` (404, D-S4) e presente mesmo em ciclo sem execuções — sem novo endpoint. | **pendente** — ratificar a inclusão do campo (altera a resposta do histórico) |
+| A-8 | Acesso à configuração arquivada sem `GET /ciclos/historico/{cicloId}` | **ratificada em P2.0.** A versão anterior desta documentação afirmava que a configuração final era acessível pelos endpoints existentes, mas nenhum endpoint expunha `config_arquivada`: o detalhe de execução (§5.8) só mostra o snapshot daquela execução, que pode divergir da configuração final quando houve `PUT` durante a execução aberta. Solução técnica: campo aditivo `configArquivada` em `ResumoCicloResponseDTO` (§5.6, §6.2), `null` enquanto o ciclo estiver ativo, escopado por `usuario_id` (404, D-S4) e presente mesmo em ciclo sem execuções — sem novo endpoint. | **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
 | A-9 | Sem `Idempotency-Key` obrigatório | decisão da Fase 0.6.1; a idempotência é estrutural (§5.5.1) | **não** |
 | A-10 | `DELETE` responde 404 no segundo clique | semântica terminal; UI deve tratar | **não** |
 
@@ -906,11 +906,11 @@ Legenda de status: **ratificada** = decidida e marcada no checklist; **pendente*
 
 | # | Decisão | Motivo | Status |
 |---|---|---|---|
-| M-1 | RN-09: em `N < M`, déficits nominais acumulados com teto de uma sessão por matéria; em `N ≥ M`, piso de uma sessão e Hamilton somente sobre o excedente da execução, independente do histórico | A [modelagem](modelagem.md#73-alocação-inteira-por-regime) explica por que `q_i > 1` não pode ser acompanhado sob o teto. Ambas as propostas calculam a alocação sem usar o valor arredondado de `metaSessoes`. | **pendente** — ratificar a leitura de RN-09 por regime |
-| M-2| `execucao_materia.sessoes_planejadas` = quantidade **real** gerada (não `⌈p_i⌉`)|`Σ⌈p_i⌉` pode ser diferente de `N`; o snapshot deve refletir a execução; **recomendação:** mantê-la como inteiro exato que soma N|**pendente** — corrige a anotação da Fase 0.6|
+| M-1 | RN-09: em `N < M`, déficits nominais acumulados com teto de uma sessão por matéria; em `N ≥ M`, piso de uma sessão e Hamilton somente sobre o excedente da execução, independente do histórico | A [modelagem](modelagem.md#73-alocação-inteira-por-regime) explica por que `q_i > 1` não pode ser acompanhado sob o teto. Ambos os regimes ratificados calculam a alocação sem usar o valor arredondado de `metaSessoes`. | **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
+| M-2| `execucao_materia.sessoes_planejadas` = quantidade **real** gerada (não `⌈p_i⌉`)|`Σ⌈p_i⌉` pode ser diferente de `N`; o snapshot deve refletir a execução; a decisão ratificada a mantém como inteiro exato que soma N| **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
 | M-3| A primeira execução é criada dentro do `POST /ciclos`|não existe ciclo ativo sem execução; evita estado intermediário|**não** (decorrência do fluxo)|
-| M-4| Ordem das sessões em round-robin|ordem de apresentação determinística, com contagens preservadas e sem garantia de minimizar repetições (modelagem §7.4)|**pendente** — decisão de produto|
-| M-5| Limite operacional `M ≤ 40`, aplicado de forma única em todas as camadas: backend (`@Size(max=40)` + validação de serviço → 400 `VALIDACAO`, nada persistido), banco (trigger `trg_ciclo_materia_limite`: bloqueia a linha do `ciclo` com `FOR UPDATE`, conta os vínculos após o lock e rejeita o 41º em `INSERT`, inclusive em concorrência — modelagem §4.2; além dos `CHECK`s de `disponibilidade_horas` 1–40, `sessoes_planejadas` 0–40 e `meta_sessoes ≤ 40`), frontend (lista limitada a 40 itens) e testes (40 aceito, 41 rejeitado, inclusive por inserção concorrente); **consolidada com A-6** (§8)|D-N4 usa `M=40` como pior caso de payload; sem limite não há teto de UI; o cenário histórico carecia de ratificação como teto de domínio|**pendente** — ratificar o limite único e a rejeição em 400 `VALIDACAO`|
+| M-4| Ordem das sessões em round-robin|ordem de apresentação determinística, com contagens preservadas e sem garantia de minimizar repetições (modelagem §7.4)| **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
+| M-5| Limite operacional `M ≤ 40`, aplicado de forma única em todas as camadas: backend (`@Size(max=40)` + validação de serviço → 400 `VALIDACAO`, nada persistido), banco (trigger `trg_ciclo_materia_limite`: bloqueia a linha do `ciclo` com `FOR UPDATE`, conta os vínculos após o lock e rejeita o 41º em `INSERT`, inclusive em concorrência — modelagem §4.2; além dos `CHECK`s de `disponibilidade_horas` 1–40, `sessoes_planejadas` 0–40 e `meta_sessoes ≤ 40`), frontend (lista limitada a 40 itens) e testes (40 aceito, 41 rejeitado, inclusive por inserção concorrente); **consolidada com A-6** (§8)|D-N4 usa `M=40` como pior caso de payload; sem limite não há teto de UI; o cenário histórico carecia de ratificação como teto de domínio| **ratificada em P2.0** — diretiva humana de 2026-12-08; não implementada |
 | M-6| `execucao_materia` como quinta tabela|ver §3.1|**não** (necessidade técnica)|
 
 ### 8.2 Checklist de ratificação
@@ -919,9 +919,9 @@ Legenda de status: **ratificada** = decidida e marcada no checklist; **pendente*
 - [x] Ratificar A-2 — `metaSessoes`: 6 casas é precisão de armazenamento/exibição; cálculo e API preservam a precisão necessária.
 - [x] Ratificar A-4 — `code`/`details` no `ErrorResponseDTO`, alteração do DTO global.
 - [x] Confirmar A-5 — controle otimista não no MVP; lock pessimista serializa escritas.
-- [ ] Ratificar A-8 — expor `configArquivada` em `GET /ciclos/historico` (campo aditivo em `ResumoCicloResponseDTO`, `null` quando ativo, escopo por `usuario_id`).
-- [ ] Ratificar M-1 — leitura de RN-09 por regime (modelagem §7.3).
-- [ ] Ratificar M-2 — `sessoes_planejadas` = quantidade real gerada.
-- [ ] Ratificar M-4 — ordem das sessões em round-robin (apenas apresentação).
-- [ ] Ratificar M-5 (consolidada com A-6) — limite `M ≤ 40` em backend, banco, frontend e testes; acima do limite → 400 `VALIDACAO`, nada persistido.
+- [x] Ratificar A-8 — expor `configArquivada` em `GET /ciclos/historico` (campo aditivo em `ResumoCicloResponseDTO`, `null` quando ativo, escopo por `usuario_id`). (P2.0, 2026-12-08.)
+- [x] Ratificar M-1 — leitura de RN-09 por regime (modelagem §7.3). (P2.0, 2026-12-08.)
+- [x] Ratificar M-2 — `sessoes_planejadas` = quantidade real gerada. (P2.0, 2026-12-08.)
+- [x] Ratificar M-4 — ordem das sessões em round-robin (apenas apresentação). (P2.0, 2026-12-08.)
+- [x] Ratificar M-5 (consolidada com A-6) — limite `M ≤ 40` em backend, banco, frontend e testes; acima do limite → 400 `VALIDACAO`, nada persistido. (P2.0, 2026-12-08.)
 - [ ] Confirmar que `materia` não possui `conteudo`/`peso` e que `D`/`C` ficam em `ciclo_materia`.
