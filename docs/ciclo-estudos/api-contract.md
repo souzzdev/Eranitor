@@ -254,7 +254,7 @@ Implementação proposta: `@Query(nativeQuery = true)` com CTEs e `json_agg`, ou
 ### 4.2 Regras de leitura
 
 1. `materias` (topo) vem de `ciclo_materia`: é a **configuração vigente**, usada pela tela de edição.
-2. `execucaoAtual.materias` e `execucaoAtual.sessoes` vêm de `execucao_materia`/`sessao_ciclo`: são o **snapshot congelado** da execução aberta.
+2. `execucaoAtual.materias` e `execucaoAtual.sessoes` vêm de `execucao_materia`/`sessao_ciclo`: constituem a composição congelada ao publicar a execução aberta. A [selagem explícita no banco](modelagem.md#43-execucao_ciclo) é uma proposta interna pendente, sem alteração do payload.
 3. Se o usuário alterou `D`, `C`, `N` ou a lista durante a execução, as duas listas podem divergir. Isso é intencional; a UI deve indicar “as alterações valem a partir da próxima execução”.
 4. `execucaoAtual` é sempre `EM_ANDAMENTO`. Execução `CONCLUIDA` ou `INTERROMPIDA` só aparece no histórico.
 5. `sessoes` é ordenada por `ordem`; matérias por `ordem`.
@@ -906,10 +906,10 @@ Legenda de status: **ratificada** = decidida e marcada no checklist; **pendente*
 
 | # | Decisão | Motivo | Status |
 |---|---|---|---|
-| M-1 | "Maiores restos" = déficits acumulados sobre a cota nominal `q_i`, com teto de 1 por matéria em `N < M` e piso de 1 em `N ≥ M` (§7.3)|é a forma exata do escore aprovado; Hamilton isolado por execução não preserva a cota da época; **recomendação:** manter a leitura de RN-09 como déficits acumulados|**pendente** — ratificar a leitura de RN-09|
+| M-1 | RN-09: em `N < M`, déficits nominais acumulados com teto de uma sessão por matéria; em `N ≥ M`, piso de uma sessão e Hamilton somente sobre o excedente da execução, independente do histórico | A [modelagem](modelagem.md#73-alocação-inteira-por-regime) explica por que `q_i > 1` não pode ser acompanhado sob o teto. Ambas as propostas calculam a alocação sem usar o valor arredondado de `metaSessoes`. | **pendente** — ratificar a leitura de RN-09 por regime |
 | M-2| `execucao_materia.sessoes_planejadas` = quantidade **real** gerada (não `⌈p_i⌉`)|`Σ⌈p_i⌉` pode ser diferente de `N`; o snapshot deve refletir a execução; **recomendação:** mantê-la como inteiro exato que soma N|**pendente** — corrige a anotação da Fase 0.6|
 | M-3| A primeira execução é criada dentro do `POST /ciclos`|não existe ciclo ativo sem execução; evita estado intermediário|**não** (decorrência do fluxo)|
-| M-4| Ordem das sessões em round-robin|determinismo e distribuição visual; não altera cotas; **recomendação:** manter round-robin tratado apenas como ordem de apresentação|**pendente** — decisão de produto|
+| M-4| Ordem das sessões em round-robin|ordem de apresentação determinística, com contagens preservadas e sem garantia de minimizar repetições (modelagem §7.4)|**pendente** — decisão de produto|
 | M-5| Limite operacional `M ≤ 40`, aplicado de forma única em todas as camadas: backend (`@Size(max=40)` + validação de serviço → 400 `VALIDACAO`, nada persistido), banco (trigger `trg_ciclo_materia_limite`: bloqueia a linha do `ciclo` com `FOR UPDATE`, conta os vínculos após o lock e rejeita o 41º em `INSERT`, inclusive em concorrência — modelagem §4.2; além dos `CHECK`s de `disponibilidade_horas` 1–40, `sessoes_planejadas` 0–40 e `meta_sessoes ≤ 40`), frontend (lista limitada a 40 itens) e testes (40 aceito, 41 rejeitado, inclusive por inserção concorrente); **consolidada com A-6** (§8)|D-N4 usa `M=40` como pior caso de payload; sem limite não há teto de UI; o cenário histórico carecia de ratificação como teto de domínio|**pendente** — ratificar o limite único e a rejeição em 400 `VALIDACAO`|
 | M-6| `execucao_materia` como quinta tabela|ver §3.1|**não** (necessidade técnica)|
 
@@ -920,7 +920,7 @@ Legenda de status: **ratificada** = decidida e marcada no checklist; **pendente*
 - [x] Ratificar A-4 — `code`/`details` no `ErrorResponseDTO`, alteração do DTO global.
 - [x] Confirmar A-5 — controle otimista não no MVP; lock pessimista serializa escritas.
 - [ ] Ratificar A-8 — expor `configArquivada` em `GET /ciclos/historico` (campo aditivo em `ResumoCicloResponseDTO`, `null` quando ativo, escopo por `usuario_id`).
-- [ ] Ratificar M-1 — “maiores restos” como déficits acumulados sobre `q_i` (modelagem §7.3).
+- [ ] Ratificar M-1 — leitura de RN-09 por regime (modelagem §7.3).
 - [ ] Ratificar M-2 — `sessoes_planejadas` = quantidade real gerada.
 - [ ] Ratificar M-4 — ordem das sessões em round-robin (apenas apresentação).
 - [ ] Ratificar M-5 (consolidada com A-6) — limite `M ≤ 40` em backend, banco, frontend e testes; acima do limite → 400 `VALIDACAO`, nada persistido.

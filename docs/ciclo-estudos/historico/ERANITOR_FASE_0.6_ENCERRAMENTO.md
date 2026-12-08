@@ -76,5 +76,5 @@ Extratos de `ERANITOR_FASE_0.6_ENCERRAMENTO.md` com as linhas de origem. O [regi
 
 - A anotação histórica `⌈p_i⌉` permanece acima. A contagem efetivamente gerada é a proposta M-2 no [modelo](../modelagem.md#111-decisões-tomadas-nesta-modelagem) e depende de ratificação.
 - O critério histórico de 64 KB permanece acima. A [proposta de payload](../api-contract.md#33-consistência-de-leitura-em-get-ciclosatual) usa cardinalidade lógica condicionada a M-5/A-6. Um orçamento de bytes exigiria critério independente.
-- O desempate preserva D-D3. A [modelagem](../modelagem.md#73-alocação-inteira-por-maiores-restos-acumulados) explicita a prioridade após o escore principal.
+- O desempate preserva D-D3. A [modelagem](../modelagem.md#73-alocação-inteira-por-regime) explicita a prioridade após o escore principal.
 - O [contrato proposto de arquivamento](../api-contract.md#54-delete-ciclosatualdescartarpendentesbool) usa 204 no sucesso. A tabela histórica de D-N7 (§9.1, linhas 544–551) exemplificava 200. A guarda e os efeitos de domínio permanecem.
