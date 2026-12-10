@@ -48,7 +48,19 @@ Procedimento futuro seguro, somente após autorização de P2.1:
 
 PostgreSQL 17 é alvo obrigatório D-F4. Identidade, coluna gerada STORED, JSONB, índices parciais, FKs compostas e constraint triggers diferidos precisam de prova nessa versão. A presença do JDBC/BOM não comprova funcionamento conjunto. P2.1 deve conferir documentação oficial das versões escolhidas e executar smoke JDBC/Flyway/Hibernate em PostgreSQL 17 antes de aprovar compatibilidade.
 
-## Etapas, dependências e aceite
+## Roadmap vigente — consolidação autorizada P2.1
+
+O supervisor aprovou P2.1.2 e resolveu B-13–B-16 sobre o commit `67351d3cc3b4b39ee0a008978d5841710440635e`. A diretiva `CONSOLIDATED_IMPLEMENTATION` substitui **as etapas restantes** pelas quatro fases abaixo. Os registros e a tabela anterior ficam preservados como proveniência histórica, sem autorizar sua execução em paralelo. Cada fase mantém testes incrementais e validação independente; publicação não significa conclusão aprovada.
+
+| Fase vigente | Dependências | Entrega / aceite incremental | Testes obrigatórios |
+|---|---|---|---|
+| P2.1 Persistência | Infraestrutura P2.1.2 aprovada; V1 depende de evidência estrutural autoritativa | V2 tabelas/constraints/índices; V3 integridade e B-01–B-08; V4 privilégios. Sem V1, validar isoladamente contra fixture provisória de teste, sem declarar equivalência | PostgreSQL 17: FKs/dono, índices parciais, limite concorrente, READ COMMITTED, invariantes diferidas, selagem, histórico, SET NULL, arquivo, rollback e ACLs. Com V1: banco vazio, equivalência de catálogo, Hibernate validate, restore/ACLs efetivas |
+| P2.2 Domínio e aplicação transacional | Persistência validada; baseline necessário para integração JPA completa | Cinco entidades/repositories; motor Java puro com racionais exatos/ordenação; serviços e retries. Entregas pequenas conforme modelagem §§7–9 | Mapeamentos/coluna gerada/SQL compatível com ACL; alocação exata e empates; concorrência/idempotência/sucessora/arquivo fiel; rollback e retries em nova transação |
+| P2.3 REST e segurança | P2.2 aprovada | DTOs/mappers/controlador; erros globais compatíveis; integração JWT/ownership e exclusões | Contrato REST, 401/404, validação 40/41, A-8, idempotência e regressão de autenticação/exclusão |
+| P2.4 Validação final | P2.1–P2.3 aprovadas e gates de baseline resolvidos | Auditoria independente backend e rastreio das decisões; nenhuma autorização de deploy implícita | Regressão completa e PostgreSQL real, cenários concorrentes, catálogo/Hibernate/restore/ACL e gates de produção |
+
+### Roadmap original — registro histórico P2.0 (substituído)
+
 
 Cada linha é uma fase; subdividir entregas em alterações pequenas antes de codificar. Testes acompanham cada etapa; P2.8 consolida evidências, não inaugura testes. Todas dependem de autorização humana específica e validação independente.
 
@@ -213,3 +225,61 @@ A árvore e o classpath runtime foram conferidos e o JAR final foi inspecionado:
 Testes de reprodução falharam antes das correções B-13/B-14 e da checagem de porta adicional. A revisão independente do recorte identificou e verificou a correção do mapa de portas incompleto no runner e de uma asserção de falha de migration que podia aceitar falso positivo; não restaram findings concretos nessa revisão estática. Ela não substitui a ratificação de encerramento pelo supervisor.
 
 Limites preservados: apenas Docker local/Linux/JDK no layout documentado; nenhuma proteção é prometida contra operador hostil com controle de Docker, repositório ou executáveis. Classes continuam sequenciais e os forks não são reutilizados. O schema é sintético; equivalência V1, restauração, ACLs do ambiente existente e Hibernate validate completo continuam pendentes para as etapas correspondentes. Publicação após os gates não conclui automaticamente P2.1.2 nem autoriza P2.1.3.
+
+## P2.1 — persistência consolidada (2026-12-09–10)
+
+**Autorização vigente:** `CONSOLIDATED_IMPLEMENTATION`, base `67351d3cc3b4b39ee0a008978d5841710440635e`, branch `feature/study-cycle`. P2.1.2 aprovada e B-13–B-16 resolvidos pelo supervisor; os registros anteriores preservam o estado de cada revisão. Persistência, testes descartáveis e publicação após validação autorizados. Não autoriza P2.2, produção, merge ou deploy.
+
+### Baseline: limitação material
+
+A busca em arquivos versionados, nomes no histórico Git e arquivos não versionados disponíveis não encontrou export estrutural sanitizado autorizado nem SQL completo do baseline. O [extrato 0.7](historico/ERANITOR_FASE_0.7_ETAPA_1_RELATORIO_VALIDACAO.md) comprova proveniência de ensaios, não reproduz catálogo, dados ou ACLs. Anotações JPA são inferência Java. **Nenhuma V1 oficial foi criada ou marcada como equivalente.** Não houve acesso a produção.
+
+`src/test/resources/db/ciclo-prerequisites/prerequisites.sql` é uma fixture **provisória e exclusivamente de teste**, com duas tabelas mínimas para as chaves referenciadas (`usuario`/`materia`). Não reproduz as oito entidades legadas nem seus tipos/defaults/índices/ACLs completos. Não é uma migration versionada, não recebe versão 1 e não entra no JAR. O harness usa um schema vazio separado `ciclo_history` para o histórico desta suíte e aplica explicitamente V2–V4 no schema sintético qualificado `smoke`. Não executa `baseline` e mantém `baselineOnMigrate=false`, `cleanDisabled=true`, `validateOnMigrate=true`.
+
+### Entregas e limites
+
+| Arquivo | Responsabilidade / limite |
+|---|---|
+| `src/main/resources/db/migration/V2__study_cycle_tables.sql` | Cinco tabelas, identity, checks, peso STORED, FKs compostas, uniques e índices parciais. Adiciona a unique composta em `materia`. Depende dos nomes/estrutura legados ainda não verificados por V1. Índices de ordenação já cobertos por unique não são duplicados. |
+| `src/main/resources/db/migration/V3__study_cycle_integrity.sql` | Guardas VOLATILE/READ COMMITTED, locks raiz→execução, contagem em comando separado, teto 40, arquivo diferido, selagem B-07 e três invariantes diferidas. Histórico imutável; exceção restrita à ação referencial SET NULL após exclusão da matéria. Funções SECURITY INVOKER com search_path fixo. |
+| `src/main/resources/db/migration/V4__study_cycle_runtime_privileges.sql` | Revoga ACLs de tabela **e coluna**, sequences e funções do módulo de PUBLIC/papéis públicos/runtime e concede apenas a matriz §10.4. Exige inventário explícito de papéis. Rejeita papéis privilegiados/com memberships e runtime/papéis públicos proprietários do schema ou banco. Não altera ACLs de tabelas legadas nem papéis administrativos. |
+| `src/test/java/com/eranitor/tcc/testinfra/PersistencePostgresIT.java` | Integração JDBC/Flyway/ACL/concorrência em PostgreSQL 17 real, com fixture declaradamente provisória; sem inicializar JPA/aplicação completa. |
+| `PostgresHarness.java` existente | Reutilizado: mantém identidade, loopback dinâmico, credenciais efêmeras, tmpfs, ausência de reuse e cleanup aprovado. Extensão localizada para fixture/histórico de persistência e probe controlado de proprietário do schema. Runner Python e perfis Maven permanecem intactos. |
+
+Representação técnica da selagem ratificada: `composicao_selada BOOLEAN NOT NULL DEFAULT false`, isoladamente `false→true`, protegida por trigger. Corrigidas no ponto canônico duas referências documentais: a FK simples de `execucao_materia` não usa `(id_execucao,ciclo_id)`; e selagem não aguardava nova ratificação. Campos legados de `Materia` permanecem. Nenhuma regra de produto foi reaberta.
+
+V4 exige, **na mesma conexão de migração**, `eranitor.runtime_role` e `eranitor.public_roles` (array JSON explícito, inclusive `[]` quando confirmado pelo inventário). O harness define apenas papéis sintéticos; as declarações não são configuração operacional. Identificadores substituídos em `${ciclo_schema}` são configuração de migração confiável e devem ser revisados antes da execução, nunca dados da API. O inventário de papéis públicos deve incluir todos os papéis efetivos de acesso e sua herança; sua completude no ambiente existente continua um gate. A migração não pode descobrir a finalidade de um papel pelo nome. Poderes administrativos/operador que controla Docker ou artefatos continuam fora da garantia.
+
+V2–V4 são artefatos preparados e validados independentemente, **não uma cadeia oficial executável desde banco vazio** enquanto faltar V1. O runner controlado B-09 e o perfil manual continuam restritos ao smoke; não foram ampliados para estas migrations ou produção. Flyway continua test scope e não roda no startup. Nenhum arquivo Java de produção, entidade, repository, serviço, motor ou REST foi implementado. `ddl-auto` da aplicação existente não foi alterado sem baseline; a adoção de `validate` permanece condicionada ao gate de equivalência.
+
+### Execução reproduzível e evidência
+
+Requer JDK21 e autorização específica do host para Docker e sentinelas loopback. Apenas o executor dos testes abre PostgreSQL descartável verificado; nenhuma URL operacional deve ser fornecida.
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -q
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -q -Ppg-it clean verify
+# Seleção focada, sem substituir a regressão final:
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -q -Ppg-it -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PersistencePostgresIT verify
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -q dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/persistence-runtime-classpath.txt
+```
+
+O primeiro ensaio falhou antes dos testes: Flyway recusou schema não vazio sem histórico. A correção foi separar o schema vazio de histórico da fixture; **não** habilitar baseline automático. O teste inicial de presença das cinco tabelas passou após V2–V4. A revisão independente identificou o poder residual do dono de schema mesmo sem CREATE; V4 foi corrigida e o negativo exige SQLSTATE P0001 antes de concessões. Outros negativos exigem SQLException/SQLSTATE específico, não erros genéricos de inicialização. As disputas concorrentes observam espera real com `pg_blocking_pids`, não inferem concorrência apenas por temporização.
+
+**Resultado final:** `clean verify` passou com JDK21: **274 testes Surefire** (254 anteriores + 20 de infraestrutura/isolamento) e **34 testes Failsafe PostgreSQL** (24 novos de persistência + 10 da infraestrutura aprovada), todos com **0 falhas, 0 erros e 0 skips**. Os **18 testes Python** passaram diretamente e também são invocados por um dos testes Java; não são somados novamente. PostgreSQL **17.7**, Flyway **11.14.1**, Testcontainers **2.0.5**, JDBC **42.7.14**, Boot **4.0.10** e Hibernate **7.2.25.Final** preservados. A execução usou aprovação específica do host; sem instalação ou mudança de permissões. Fonte local: relatórios limpos Surefire/Failsafe e saída de execução em `/tmp`, não publicados.
+
+O classpath runtime resolvido não contém Flyway/Testcontainers/launcher JUnit. Inspeção do JAR confirmou ausência de testinfra, fixtures smoke/provisória, configs de teste e dependências de teste; contém apenas os três SQLs preparados V2–V4 em `db/migration`. Não contém V1 oficial. As migrations só foram executadas explicitamente no setup JDBC do harness; o build normal não ganhou binding de migration. O fechamento do harness exige remoção do container e autorização, e a inspeção final independente por label retornou **zero containers**. `git diff --check` passou. A revisão estática independente não encontrou bloqueio remanescente de integridade/segurança; não substitui a aprovação independente de P2.1 nem remove os gates de baseline.
+
+Cobertura da suíte nova: dono/FKs compostas, índices únicos parciais, checks/coluna gerada, 40/41 serial e concorrente, READ COMMITTED obrigatório, pai sem filhos, composição não selada, cada invariante numérica, snapshot de zero sessões, soma arredondada sem constraint exata, selagem isolada/irreversível, anexos negados, transições terminais, conclusão monotônica, imutabilidade inclusive pelo proprietário, SET NULL em histórico aberto e arquivado (incluindo múltiplos NULLs), retenção de conta, rollback integral e arquivo sem vínculos. A disputa arquivo/INSERT cobre arquivo confirmado primeiro, INSERT confirmado primeiro com leitura da lista final e rollback do arquivo liberando o escritor. O teste SQL da captura do arquivo não substitui o futuro teste do serviço/JSON contratual.
+
+ACLs: runtime distinto sem UPDATE amplo/DELETE histórico/TRUNCATE/DDL/disable trigger/replication override; SQLSTATE **42501**, ausência dos objetos proibidos e DML autorizado subsequente. Revogação de grants preexistentes de tabela/coluna/sequence e ausência de acesso pelo papel público sintético; configurações V4 ausentes e runtime dono do schema são rejeitados. As permissões de manipulação das duas tabelas legadas são **apenas fixture**, não proposta de ACLs legadas reais.
+
+### Gates pendentes e próximo passo
+
+**Bloqueio material:** obter evidência estrutural autoritativa sanitizada, com proveniência, incluindo colunas/tipos/defaults/identity, constraints/índices, funções/triggers/extensões, schemas, owners, ACLs/default ACLs/memberships e versão do catálogo. Não extrair produção nesta fase. Derivar/revisar V1 a partir dela, migrar banco vazio e comparar catálogos normalizados. Só então ensaiar Hibernate validate completo, clone preexistente, restauração de backup com dados e ACLs efetivas, inclusive privileges herdados/role ownership. Nenhum desses cenários é declarado aprovado pela fixture.
+
+Também dependem de P2.2: mínimo/contiguidade de lista, fidelidade de snapshots, regra de concluir apenas sem pendentes, interrupção no arquivo, retry da transação inteira e consultas por dono; são responsabilidades da aplicação já definidas na modelagem. As limitações de DML direto sem pré-lock de raízes, DDL privilegiado/TRUNCATE e retry de deadlock permanecem as de §6.1. Não se promete RLS nem autorização por usuário SQL: o papel runtime é compartilhado, e o futuro serviço restringe pelo usuário autenticado.
+
+Submeter esta entrega parcial à validação independente e solicitar a evidência de baseline. Publicação segura autorizada não conclui integralmente P2.1 e não inicia P2.2. Gates de produção permanecem fechados: equivalência V1, restore e ACL efetiva, revisão independente e autorização específica.
+
+Fontes técnicas verificadas: PostgreSQL 17 [snapshots de funções VOLATILE](https://www.postgresql.org/docs/17/xfunc-volatility.html), [execução de triggers](https://www.postgresql.org/docs/17/trigger-definition.html) e [privilégios por coluna e objeto](https://www.postgresql.org/docs/17/sql-grant.html). A documentação embasa o desenho; os testes reais fornecem a evidência comportamental parcial.

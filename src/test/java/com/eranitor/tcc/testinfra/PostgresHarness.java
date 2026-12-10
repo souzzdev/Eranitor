@@ -155,7 +155,9 @@ final class PostgresHarness implements AutoCloseable {
                 sql.execute("CREATE ROLE smoke_migrator"); // Deliberate duplicate role: real PostgreSQL failure.
             }
             sql.execute("CREATE ROLE smoke_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD '" + runtimePassword + "'");
+            sql.execute("CREATE ROLE smoke_public NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT");
             sql.execute("CREATE SCHEMA smoke AUTHORIZATION smoke_migrator");
+            sql.execute("CREATE SCHEMA ciclo_history AUTHORIZATION smoke_migrator");
             sql.execute("GRANT USAGE ON SCHEMA smoke TO smoke_runtime");
         }
     }
@@ -163,6 +165,34 @@ final class PostgresHarness implements AutoCloseable {
     Flyway flyway() {
         return Flyway.configure().dataSource(url(), "smoke_migrator", migrationPassword)
                 .locations("classpath:db/smoke").schemas("smoke").defaultSchema("smoke").createSchemas(false)
+                .baselineOnMigrate(false).cleanDisabled(true).validateOnMigrate(true).load();
+    }
+
+    /** Explicit provisional prerequisite fixture, independent history, no official V1. */
+    void preparePersistence() throws SQLException {
+        try (var connection = migrationConnection()) {
+            org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
+                    new org.springframework.core.io.ClassPathResource("db/ciclo-prerequisites/prerequisites.sql"));
+        }
+        persistenceFlyway().migrate();
+        persistenceFlyway().validate();
+    }
+
+    /** Controlled ownership probe on this disposable container only; always restored by the caller. */
+    void runtimeOwnsSchemaForProbe(boolean runtimeOwner) throws SQLException {
+        try (var connection = DriverManager.getConnection(url(), container.getUsername(), container.getPassword());
+                var sql = connection.createStatement()) {
+            sql.execute("ALTER SCHEMA smoke OWNER TO " + (runtimeOwner ? "smoke_runtime" : "smoke_migrator"));
+        }
+    }
+
+    Flyway persistenceFlyway() {
+        return Flyway.configure().dataSource(url(), "smoke_migrator", migrationPassword)
+                .locations("classpath:db/migration").schemas("ciclo_history").defaultSchema("ciclo_history")
+                .table("flyway_schema_history_ciclo").createSchemas(false)
+                .placeholders(Map.of("ciclo_schema", "smoke"))
+                .initSql("SELECT set_config('eranitor.runtime_role','smoke_runtime',false), "
+                        + "set_config('eranitor.public_roles','[\"smoke_public\"]',false)")
                 .baselineOnMigrate(false).cleanDisabled(true).validateOnMigrate(true).load();
     }
 

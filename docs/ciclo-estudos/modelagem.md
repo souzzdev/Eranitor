@@ -205,7 +205,7 @@ Convenções: `GENERATED ALWAYS AS IDENTITY` para PKs novas; `TIMESTAMPTZ` para 
 
 ### 4.2 `ciclo_materia`
 
-**Responsabilidade:** vínculo ordenado entre ciclo e matéria, com a configuração de dificuldade e conteúdo **por ciclo**. A matéria original guarda apenas identidade e nome; `D_i` e `C_i` são propriedades do ciclo, para que alterá-las não reescreva o histórico.
+**Responsabilidade:** vínculo ordenado entre ciclo e matéria, com a configuração de dificuldade e conteúdo **por ciclo**. A matéria original fornece identidade e nome ao snapshot (campos legados como `ativa` e `dificuldade` permanecem na entidade original); `D_i` e `C_i` são propriedades do ciclo, para que alterá-las não reescreva o histórico.
 
 |Coluna|Tipo|Nulo|Default|Regra|
 |---|---|---|---|---|
@@ -280,11 +280,12 @@ As garantias se repartem em camadas:
 |`versao_config`|`INTEGER`|não|—|cópia de `ciclo.versao_config` no início|
 |`epoca_inicio_em`|`TIMESTAMPTZ`|não|—|cópia de `ciclo.epoca_inicio_em` no início|
 |`disponibilidade_horas`|`SMALLINT`|não|—|`N` congelado; `CHECK BETWEEN 1 AND 40`|
+|`composicao_selada`|`BOOLEAN`|não|`false`|marcador interno B-07; somente transição isolada `false → true`|
 
 **Constraints:**
 
 - `PRIMARY KEY (id_execucao)`
-- `UNIQUE (id_execucao, ciclo_id)` — alvo da FK composta de `execucao_materia`; garante que a matéria pertence à execução do ciclo correto.
+- `UNIQUE (id_execucao, ciclo_id)` — chave composta preservada no desenho. `execucao_materia` referencia `id_execucao` pela FK simples de §4.4; não possui `ciclo_id`. A sessão referencia o par snapshot/execução de §4.5. A antiga atribuição desta chave à FK de `execucao_materia` era uma referência documental incorreta.
 - `UNIQUE (ciclo_id, numero)` — numeração única.
 - `CHECK (numero >= 1)`
 - `CHECK (status IN ('EM_ANDAMENTO','CONCLUIDA','INTERROMPIDA'))`
@@ -429,7 +430,7 @@ Os triggers diferidos são o mecanismo escolhido para validar “a soma das linh
 |Sessões duplicadas na mesma execução|`UNIQUE (execucao_id, ordem)` e `UNIQUE (execucao_materia_id, ordem)`|geração em uma única transação|
 |Matérias duplicadas no mesmo ciclo|`UNIQUE (ciclo_id, materia_id)`|validação de lista sem repetição|
 |Vínculo entre usuários diferentes|FKs compostas `(ciclo_id, usuario_id)` e `(materia_id, usuario_id)`|`usuario_id` sempre do JWT|
-|Alteração indevida na composição de execução já gerada|Guardas de INSERT no pai terminal ou selado, triggers de imutabilidade e FKs `RESTRICT` (§4.3–§4.5). A selagem explícita aguarda aprovação do schema.|Montagem apenas durante a geração inicial. O contrato carece de endpoint para edição da execução.|
+|Alteração indevida na composição de execução já gerada|Guardas de INSERT no pai terminal ou selado, triggers de imutabilidade e FKs `RESTRICT` (§4.3–§4.5). A selagem explícita é ratificada (B-07); `composicao_selada` é sua representação interna (§4.3).|Montagem apenas durante a geração inicial. O contrato carece de endpoint para edição da execução.|
 |Duas novas execuções simultâneas|lock `execucao_ciclo` + `UNIQUE (ciclo_id) WHERE status='EM_ANDAMENTO'`|retry/read idempotente; §9.3|
 |Sessões em quantidade diferente de `N`, `Σ sessoes_planejadas ≠ N` ou execução criada sem sessões|triggers diferidos `trg_execucao_total_sessoes` (`sessao_ciclo`), `trg_execucao_materia_sessoes_check` (`execucao_materia`) e `trg_execucao_criada` (`execucao_ciclo`), todos `DEFERRABLE INITIALLY DEFERRED` com a mesma validação completa (§4.5)|M + N linhas inseridas em um único `COMMIT` (§7.5); transação que crie a execução sem os filhos corretos é abortada no `COMMIT`, seja qual for a última tabela escrita|
 |Execução `CONCLUIDA` com sessões pendentes|**não há constraint de banco** — `trg_execucao_transicao` valida só a máquina de estados (§6.2)|contagem de pendentes na mesma transação do encerramento (§9.3, etapas 9–11); teste obrigatório na Fase 2|
