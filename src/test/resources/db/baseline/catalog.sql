@@ -1,0 +1,14 @@
+WITH target AS (
+ SELECT c.* FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+ WHERE n.nspname=? AND c.relname IN ('usuario','materia','topico','tarefa','tempoestudo','agenda','desempenho','jwt_identidade_email') AND c.relkind IN ('r','p')
+)
+SELECT jsonb_build_object('tables',
+ (SELECT jsonb_agg(jsonb_build_object('name',t.relname,'rls',t.relrowsecurity,'force_rls',t.relforcerowsecurity,'replica_identity',t.relreplident,
+ 'columns',(SELECT jsonb_agg(jsonb_build_object('name',a.attname,'position',a.attnum,'type',pg_catalog.format_type(a.atttypid,a.atttypmod),'not_null',a.attnotnull,'identity',a.attidentity,'generated',a.attgenerated,'default',pg_catalog.pg_get_expr(d.adbin,d.adrelid)) ORDER BY a.attnum) FROM pg_catalog.pg_attribute a LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum WHERE a.attrelid=t.oid AND a.attnum>0 AND NOT a.attisdropped),
+ 'constraints',(SELECT jsonb_agg(jsonb_build_object('name',co.conname,'type',co.contype,'definition',pg_catalog.pg_get_constraintdef(co.oid,true),'validated',co.convalidated) ORDER BY co.conname) FROM pg_catalog.pg_constraint co WHERE co.conrelid=t.oid),
+ 'indexes',(SELECT jsonb_agg(jsonb_build_object('name',ic.relname,'definition',pg_catalog.pg_get_indexdef(i.indexrelid),'constraint_backed',EXISTS(SELECT 1 FROM pg_catalog.pg_constraint co WHERE co.conindid=i.indexrelid),'valid',i.indisvalid) ORDER BY ic.relname) FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class ic ON ic.oid=i.indexrelid WHERE i.indrelid=t.oid),
+ 'triggers',(SELECT jsonb_agg(jsonb_build_object('name',tr.tgname,'definition',pg_catalog.pg_get_triggerdef(tr.oid,true),'enabled',tr.tgenabled,'function',tr.tgfoid::regprocedure::text) ORDER BY tr.tgname) FROM pg_catalog.pg_trigger tr WHERE tr.tgrelid=t.oid AND NOT tr.tgisinternal),
+ 'policies',(SELECT jsonb_agg(jsonb_build_object('name',p.polname,'command',p.polcmd,'permissive',p.polpermissive,'using',pg_catalog.pg_get_expr(p.polqual,p.polrelid),'check',pg_catalog.pg_get_expr(p.polwithcheck,p.polrelid),'roles',p.polroles)) FROM pg_catalog.pg_policy p WHERE p.polrelid=t.oid)
+ ) ORDER BY t.relname) FROM target t),
+ 'sequences',(SELECT jsonb_agg(jsonb_build_object('name',s.relname,'type',pg_catalog.format_type(q.seqtypid,NULL),'start',q.seqstart::text,'increment',q.seqincrement::text,'max',q.seqmax::text,'min',q.seqmin::text,'cache',q.seqcache::text,'cycle',q.seqcycle,'table',t.relname,'column',a.attname,'dependency',d.deptype) ORDER BY s.relname) FROM pg_catalog.pg_sequence q JOIN pg_catalog.pg_class s ON s.oid=q.seqrelid JOIN pg_catalog.pg_depend d ON d.classid='pg_class'::regclass AND d.objid=s.oid AND d.refclassid='pg_class'::regclass JOIN target t ON t.oid=d.refobjid JOIN pg_catalog.pg_attribute a ON a.attrelid=t.oid AND a.attnum=d.refobjsubid WHERE d.deptype IN ('a','i'))
+)::text

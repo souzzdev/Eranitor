@@ -1,0 +1,906 @@
+{
+  "source_major": 17,
+  "source_version": "17.6",
+  "source_schema": "public",
+  "required_extensions": [
+    "plpgsql"
+  ],
+  "tables": [
+    {
+      "rls": false,
+      "name": "agenda",
+      "columns": [
+        {
+          "name": "idagenda",
+          "type": "integer",
+          "default": "nextval('agenda_idagenda_seq'::regclass)",
+          "identity": "",
+          "not_null": true,
+          "position": 1,
+          "generated": ""
+        },
+        {
+          "name": "usuario_idusuario",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 2,
+          "generated": ""
+        },
+        {
+          "name": "data_2",
+          "type": "date",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 3,
+          "generated": ""
+        },
+        {
+          "name": "titulo",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 4,
+          "generated": ""
+        },
+        {
+          "name": "tipo",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 5,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "agenda_pkey",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX agenda_pkey ON public.agenda USING btree (idagenda)",
+          "constraint_backed": true
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "agenda_pkey",
+          "type": "p",
+          "validated": true,
+          "definition": "PRIMARY KEY (idagenda)"
+        },
+        {
+          "name": "agenda_usuario_idusuario_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (usuario_idusuario) REFERENCES usuario(idusuario) ON DELETE CASCADE"
+        }
+      ],
+      "replica_identity": "d"
+    },
+    {
+      "rls": false,
+      "name": "desempenho",
+      "columns": [
+        {
+          "name": "iddesempenho",
+          "type": "bigint",
+          "default": "nextval('desempenho_iddesempenho_seq'::regclass)",
+          "identity": "",
+          "not_null": true,
+          "position": 1,
+          "generated": ""
+        },
+        {
+          "name": "materia_idmateria",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 2,
+          "generated": ""
+        },
+        {
+          "name": "usuario_idusuario",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 3,
+          "generated": ""
+        },
+        {
+          "name": "mes",
+          "type": "integer",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 4,
+          "generated": ""
+        },
+        {
+          "name": "ano",
+          "type": "integer",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 5,
+          "generated": ""
+        },
+        {
+          "name": "horasconcluidas",
+          "type": "integer",
+          "default": "0",
+          "identity": "",
+          "not_null": true,
+          "position": 6,
+          "generated": ""
+        },
+        {
+          "name": "horasmeta",
+          "type": "integer",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 7,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "desempenho_pkey",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX desempenho_pkey ON public.desempenho USING btree (iddesempenho)",
+          "constraint_backed": true
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "desempenho_materia_idmateria_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (materia_idmateria) REFERENCES materia(idmateria) ON DELETE CASCADE"
+        },
+        {
+          "name": "desempenho_pkey",
+          "type": "p",
+          "validated": true,
+          "definition": "PRIMARY KEY (iddesempenho)"
+        },
+        {
+          "name": "desempenho_usuario_idusuario_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (usuario_idusuario) REFERENCES usuario(idusuario) ON DELETE CASCADE"
+        }
+      ],
+      "replica_identity": "d"
+    },
+    {
+      "rls": false,
+      "name": "jwt_identidade_email",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "default": null,
+          "identity": "d",
+          "not_null": true,
+          "position": 1,
+          "generated": ""
+        },
+        {
+          "name": "criado_em",
+          "type": "timestamp(6) without time zone",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 2,
+          "generated": ""
+        },
+        {
+          "name": "email",
+          "type": "character varying(320)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 3,
+          "generated": ""
+        },
+        {
+          "name": "id_usuario",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 4,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "jwt_identidade_email_pkey",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX jwt_identidade_email_pkey ON public.jwt_identidade_email USING btree (id)",
+          "constraint_backed": true
+        },
+        {
+          "name": "ukcouhh4td6i9i2uk881trmiirr",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX ukcouhh4td6i9i2uk881trmiirr ON public.jwt_identidade_email USING btree (email)",
+          "constraint_backed": true
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "jwt_identidade_email_pkey",
+          "type": "p",
+          "validated": true,
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "ukcouhh4td6i9i2uk881trmiirr",
+          "type": "u",
+          "validated": true,
+          "definition": "UNIQUE (email)"
+        }
+      ],
+      "replica_identity": "d"
+    },
+    {
+      "rls": false,
+      "name": "materia",
+      "columns": [
+        {
+          "name": "idmateria",
+          "type": "bigint",
+          "default": "nextval('materia_idmateria_seq'::regclass)",
+          "identity": "",
+          "not_null": true,
+          "position": 1,
+          "generated": ""
+        },
+        {
+          "name": "usuario_idusuario",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 2,
+          "generated": ""
+        },
+        {
+          "name": "nome",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 3,
+          "generated": ""
+        },
+        {
+          "name": "ativa",
+          "type": "boolean",
+          "default": "true",
+          "identity": "",
+          "not_null": true,
+          "position": 4,
+          "generated": ""
+        },
+        {
+          "name": "dificuldade",
+          "type": "integer",
+          "default": "3",
+          "identity": "",
+          "not_null": true,
+          "position": 5,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "materia_pkey",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX materia_pkey ON public.materia USING btree (idmateria)",
+          "constraint_backed": true
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "chk_materia_dificuldade",
+          "type": "c",
+          "validated": true,
+          "definition": "CHECK (dificuldade >= 1 AND dificuldade <= 5)"
+        },
+        {
+          "name": "materia_pkey",
+          "type": "p",
+          "validated": true,
+          "definition": "PRIMARY KEY (idmateria)"
+        },
+        {
+          "name": "materia_usuario_idusuario_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (usuario_idusuario) REFERENCES usuario(idusuario) ON DELETE CASCADE"
+        }
+      ],
+      "replica_identity": "d"
+    },
+    {
+      "rls": false,
+      "name": "tarefa",
+      "columns": [
+        {
+          "name": "idtarefa",
+          "type": "bigint",
+          "default": "nextval('tarefa_idtarefa_seq'::regclass)",
+          "identity": "",
+          "not_null": true,
+          "position": 1,
+          "generated": ""
+        },
+        {
+          "name": "materia_idmateria",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 2,
+          "generated": ""
+        },
+        {
+          "name": "usuario_idusuario",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 3,
+          "generated": ""
+        },
+        {
+          "name": "titulo",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 4,
+          "generated": ""
+        },
+        {
+          "name": "descricao",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 5,
+          "generated": ""
+        },
+        {
+          "name": "datavencimento",
+          "type": "date",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 6,
+          "generated": ""
+        },
+        {
+          "name": "cor",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 7,
+          "generated": ""
+        },
+        {
+          "name": "concluida",
+          "type": "boolean",
+          "default": "false",
+          "identity": "",
+          "not_null": true,
+          "position": 8,
+          "generated": ""
+        },
+        {
+          "name": "criadoem",
+          "type": "date",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 9,
+          "generated": ""
+        },
+        {
+          "name": "topico_id",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 10,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tarefa_pkey",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX tarefa_pkey ON public.tarefa USING btree (idtarefa)",
+          "constraint_backed": true
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "fkpx8igqme2eqgcplscdehqnc6s",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (topico_id) REFERENCES topico(idtopico)"
+        },
+        {
+          "name": "tarefa_materia_idmateria_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (materia_idmateria) REFERENCES materia(idmateria) ON DELETE CASCADE"
+        },
+        {
+          "name": "tarefa_pkey",
+          "type": "p",
+          "validated": true,
+          "definition": "PRIMARY KEY (idtarefa)"
+        },
+        {
+          "name": "tarefa_usuario_idusuario_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (usuario_idusuario) REFERENCES usuario(idusuario) ON DELETE CASCADE"
+        }
+      ],
+      "replica_identity": "d"
+    },
+    {
+      "rls": false,
+      "name": "tempoestudo",
+      "columns": [
+        {
+          "name": "idtempoestudo",
+          "type": "integer",
+          "default": "nextval('tempoestudo_idtempoestudo_seq'::regclass)",
+          "identity": "",
+          "not_null": true,
+          "position": 1,
+          "generated": ""
+        },
+        {
+          "name": "materia_idmateria",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 2,
+          "generated": ""
+        },
+        {
+          "name": "usuario_idusuario",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 3,
+          "generated": ""
+        },
+        {
+          "name": "mes",
+          "type": "integer",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 4,
+          "generated": ""
+        },
+        {
+          "name": "ano",
+          "type": "integer",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 5,
+          "generated": ""
+        },
+        {
+          "name": "minutosatividade",
+          "type": "integer",
+          "default": "0",
+          "identity": "",
+          "not_null": true,
+          "position": 6,
+          "generated": ""
+        },
+        {
+          "name": "minutosvideo",
+          "type": "integer",
+          "default": "0",
+          "identity": "",
+          "not_null": true,
+          "position": 7,
+          "generated": ""
+        },
+        {
+          "name": "minutosapostila",
+          "type": "integer",
+          "default": "0",
+          "identity": "",
+          "not_null": true,
+          "position": 8,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tempoestudo_pkey",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX tempoestudo_pkey ON public.tempoestudo USING btree (idtempoestudo)",
+          "constraint_backed": true
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "tempoestudo_materia_idmateria_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (materia_idmateria) REFERENCES materia(idmateria) ON DELETE CASCADE"
+        },
+        {
+          "name": "tempoestudo_pkey",
+          "type": "p",
+          "validated": true,
+          "definition": "PRIMARY KEY (idtempoestudo)"
+        },
+        {
+          "name": "tempoestudo_usuario_idusuario_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (usuario_idusuario) REFERENCES usuario(idusuario) ON DELETE CASCADE"
+        }
+      ],
+      "replica_identity": "d"
+    },
+    {
+      "rls": false,
+      "name": "topico",
+      "columns": [
+        {
+          "name": "idtopico",
+          "type": "bigint",
+          "default": "nextval('topico_idtopico_seq'::regclass)",
+          "identity": "",
+          "not_null": true,
+          "position": 1,
+          "generated": ""
+        },
+        {
+          "name": "materia_idmateria",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 2,
+          "generated": ""
+        },
+        {
+          "name": "nome",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 3,
+          "generated": ""
+        },
+        {
+          "name": "concluido",
+          "type": "boolean",
+          "default": "false",
+          "identity": "",
+          "not_null": true,
+          "position": 4,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "topico_pkey",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX topico_pkey ON public.topico USING btree (idtopico)",
+          "constraint_backed": true
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "topico_materia_idmateria_fkey",
+          "type": "f",
+          "validated": true,
+          "definition": "FOREIGN KEY (materia_idmateria) REFERENCES materia(idmateria) ON DELETE CASCADE"
+        },
+        {
+          "name": "topico_pkey",
+          "type": "p",
+          "validated": true,
+          "definition": "PRIMARY KEY (idtopico)"
+        }
+      ],
+      "replica_identity": "d"
+    },
+    {
+      "rls": false,
+      "name": "usuario",
+      "columns": [
+        {
+          "name": "idusuario",
+          "type": "bigint",
+          "default": "nextval('usuario_idusuario_seq'::regclass)",
+          "identity": "",
+          "not_null": true,
+          "position": 1,
+          "generated": ""
+        },
+        {
+          "name": "nome",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 2,
+          "generated": ""
+        },
+        {
+          "name": "login",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 3,
+          "generated": ""
+        },
+        {
+          "name": "senhahash",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 4,
+          "generated": ""
+        },
+        {
+          "name": "serie",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 5,
+          "generated": ""
+        },
+        {
+          "name": "instituicao",
+          "type": "character varying(255)",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 6,
+          "generated": ""
+        },
+        {
+          "name": "criadoem",
+          "type": "timestamp without time zone",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "position": 7,
+          "generated": ""
+        },
+        {
+          "name": "role",
+          "type": "smallint",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 8,
+          "generated": ""
+        },
+        {
+          "name": "meta_semanal_horas",
+          "type": "integer",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 9,
+          "generated": ""
+        },
+        {
+          "name": "credential_version",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 10,
+          "generated": ""
+        },
+        {
+          "name": "refresh_generation",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "position": 11,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "usuario_login_key",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX usuario_login_key ON public.usuario USING btree (login)",
+          "constraint_backed": true
+        },
+        {
+          "name": "usuario_pkey",
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX usuario_pkey ON public.usuario USING btree (idusuario)",
+          "constraint_backed": true
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "usuario_login_key",
+          "type": "u",
+          "validated": true,
+          "definition": "UNIQUE (login)"
+        },
+        {
+          "name": "usuario_pkey",
+          "type": "p",
+          "validated": true,
+          "definition": "PRIMARY KEY (idusuario)"
+        },
+        {
+          "name": "usuario_role_check",
+          "type": "c",
+          "validated": true,
+          "definition": "CHECK (role >= 0 AND role <= 1)"
+        }
+      ],
+      "replica_identity": "d"
+    }
+  ],
+  "sequences": [
+    {
+      "max": "2147483647",
+      "min": "1",
+      "name": "agenda_idagenda_seq",
+      "type": "integer",
+      "cache": "1",
+      "cycle": false,
+      "start": "1",
+      "table": "agenda",
+      "column": "idagenda",
+      "increment": "1",
+      "dependency": "a"
+    },
+    {
+      "max": "2147483647",
+      "min": "1",
+      "name": "desempenho_iddesempenho_seq",
+      "type": "integer",
+      "cache": "1",
+      "cycle": false,
+      "start": "1",
+      "table": "desempenho",
+      "column": "iddesempenho",
+      "increment": "1",
+      "dependency": "a"
+    },
+    {
+      "max": "9223372036854775807",
+      "min": "1",
+      "name": "jwt_identidade_email_id_seq",
+      "type": "bigint",
+      "cache": "1",
+      "cycle": false,
+      "start": "1",
+      "table": "jwt_identidade_email",
+      "column": "id",
+      "increment": "1",
+      "dependency": "i"
+    },
+    {
+      "max": "2147483647",
+      "min": "1",
+      "name": "materia_idmateria_seq",
+      "type": "integer",
+      "cache": "1",
+      "cycle": false,
+      "start": "1",
+      "table": "materia",
+      "column": "idmateria",
+      "increment": "1",
+      "dependency": "a"
+    },
+    {
+      "max": "2147483647",
+      "min": "1",
+      "name": "tarefa_idtarefa_seq",
+      "type": "integer",
+      "cache": "1",
+      "cycle": false,
+      "start": "1",
+      "table": "tarefa",
+      "column": "idtarefa",
+      "increment": "1",
+      "dependency": "a"
+    },
+    {
+      "max": "2147483647",
+      "min": "1",
+      "name": "tempoestudo_idtempoestudo_seq",
+      "type": "integer",
+      "cache": "1",
+      "cycle": false,
+      "start": "1",
+      "table": "tempoestudo",
+      "column": "idtempoestudo",
+      "increment": "1",
+      "dependency": "a"
+    },
+    {
+      "max": "2147483647",
+      "min": "1",
+      "name": "topico_idtopico_seq",
+      "type": "integer",
+      "cache": "1",
+      "cycle": false,
+      "start": "1",
+      "table": "topico",
+      "column": "idtopico",
+      "increment": "1",
+      "dependency": "a"
+    },
+    {
+      "max": "2147483647",
+      "min": "1",
+      "name": "usuario_idusuario_seq",
+      "type": "integer",
+      "cache": "1",
+      "cycle": false,
+      "start": "1",
+      "table": "usuario",
+      "column": "idusuario",
+      "increment": "1",
+      "dependency": "a"
+    }
+  ]
+}

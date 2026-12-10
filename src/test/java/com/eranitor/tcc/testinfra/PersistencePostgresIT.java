@@ -4,11 +4,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.sql.*;
 import org.junit.jupiter.api.*;
 
-/** PostgreSQL evidence against explicitly provisional prerequisites, never official V1. */
+/** PostgreSQL integrity evidence against the authoritative V1–V4 migration chain. */
 class PersistencePostgresIT {
     static PostgresHarness db;
     @BeforeAll static void start() throws Exception {
-        db = PostgresHarness.start();
+        db = PostgresHarness.startPersistence();
         try { db.preparePersistence(); } catch (Exception | Error ex) { db.close(); throw ex; }
     }
     @AfterAll static void stop() { if (db != null) db.close(); }
@@ -21,8 +21,8 @@ class PersistencePostgresIT {
         db.persistenceFlyway().validate();
         assertEquals(0, db.persistenceFlyway().migrate().migrationsExecuted);
         try (var c=db.migrationConnection()) {
-            assertEquals(3, number(c,"SELECT count(*) FROM ciclo_history.flyway_schema_history_ciclo WHERE success AND version IN ('2','3','4')"));
-            assertEquals(0, number(c,"SELECT count(*) FROM ciclo_history.flyway_schema_history_ciclo WHERE version='1'"));
+            assertEquals(3, number(c,"SELECT count(*) FROM smoke.flyway_schema_history_ciclo WHERE success AND version IN ('2','3','4')"));
+            assertEquals(1, number(c,"SELECT count(*) FROM smoke.flyway_schema_history_ciclo WHERE version='1'"));
             assertEquals(17, number(c,"SELECT current_setting('server_version_num')::int/10000"));
         }
     }
@@ -203,7 +203,7 @@ class PersistencePostgresIT {
     @Test void declarativeChecksAndGeneratedWeightCannotBeBypassed() throws Exception {
         try(var c=db.migrationConnection()) {
             var a=root(c,1);
-            rejected(c,"23514","INSERT INTO smoke.ciclo(usuario_id,disponibilidade_horas) VALUES ("+number(c,"INSERT INTO smoke.usuario DEFAULT VALUES RETURNING idusuario")+",41)");
+            rejected(c,"23514","INSERT INTO smoke.ciclo(usuario_id,disponibilidade_horas) VALUES ("+user(c)+",41)");
             rejected(c,"23514",linkSql(a[0],a[1],a[2],-1));
             rejected(c,"23514",linkSql(a[0],a[1],a[2],0).replace(",2,3)",",0,3)"));
             rejected(c,"428C9","INSERT INTO smoke.ciclo_materia(ciclo_id,usuario_id,materia_id,ordem,dificuldade,conteudo,peso) VALUES ("+a[0]+","+a[1]+","+a[2]+",0,2,3,25)");
@@ -355,8 +355,12 @@ class PersistencePostgresIT {
     static long subject(Connection c,long owner) throws SQLException {
         return number(c,"INSERT INTO smoke.materia(usuario_idusuario,nome) VALUES ("+owner+",'fixture') RETURNING idmateria");
     }
+    static long user(Connection c) throws SQLException {
+        String login="fixture-"+java.util.UUID.randomUUID()+"@example.invalid";
+        return number(c,"INSERT INTO smoke.usuario(nome,login,senhahash,criadoem) VALUES ('synthetic','"+login+"','non-authenticating-test-fixture',now()) RETURNING idusuario");
+    }
     static long[] root(Connection c,int n) throws SQLException {
-        long u=number(c,"INSERT INTO smoke.usuario DEFAULT VALUES RETURNING idusuario");
+        long u=user(c);
         long m=subject(c,u);
         long id=number(c,"INSERT INTO smoke.ciclo(usuario_id,disponibilidade_horas) VALUES ("+u+","+n+") RETURNING id_ciclo");
         return new long[]{id,u,m};

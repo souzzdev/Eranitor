@@ -77,7 +77,16 @@ final class PostgresHarness implements AutoCloseable {
         return start(FailurePoint.NONE, ignored -> {});
     }
 
+    static PostgresHarness startPersistence() {
+        return start(FailurePoint.NONE, ignored -> {}, true);
+    }
+
     static PostgresHarness start(FailurePoint failurePoint, java.util.function.Consumer<PostgresHarness> observer) {
+        return start(failurePoint, observer, false);
+    }
+
+    private static PostgresHarness start(FailurePoint failurePoint, java.util.function.Consumer<PostgresHarness> observer,
+            boolean persistence) {
         var harness = new PostgresHarness(failurePoint);
         FailurePoint stage = FailurePoint.CONTAINER_INITIALIZATION;
         try {
@@ -104,8 +113,10 @@ final class PostgresHarness implements AutoCloseable {
                 Flyway.configure().dataSource(harness.url(), "smoke_migrator", harness.migrationPassword)
                         .locations("classpath:db/absent-smoke-fixture").failOnMissingLocations(true).load().migrate();
             }
-            harness.flyway().migrate();
-            harness.flyway().validate();
+            if (!persistence) {
+                harness.flyway().migrate();
+                harness.flyway().validate();
+            }
             stage = FailurePoint.NONE;
             harness.writeAuthorization();
             return harness;
@@ -168,14 +179,27 @@ final class PostgresHarness implements AutoCloseable {
                 .baselineOnMigrate(false).cleanDisabled(true).validateOnMigrate(true).load();
     }
 
-    /** Explicit provisional prerequisite fixture, independent history, no official V1. */
+    /** Complete chain on an empty application schema; no baseline or fixture substitution. */
     void preparePersistence() throws SQLException {
-        try (var connection = migrationConnection()) {
-            org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
-                    new org.springframework.core.io.ClassPathResource("db/ciclo-prerequisites/prerequisites.sql"));
+        try (var connection = migrationConnection(); var sql = connection.createStatement();
+                var rows = sql.executeQuery("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+                        + "WHERE n.nspname='smoke' AND c.relkind IN ('r','p','S')")) {
+            if (!rows.next() || rows.getLong(1) != 0) throw new IllegalStateException("Persistence requires empty schema");
         }
         persistenceFlyway().migrate();
         persistenceFlyway().validate();
+        grantLegacyTestAccess();
+    }
+
+    /** Synthetic runtime mapping for legacy objects, never copied to production ACLs. */
+    void grantLegacyTestAccess() throws SQLException {
+        try (var connection = migrationConnection(); var sql = connection.createStatement()) {
+            sql.execute("GRANT SELECT, INSERT, DELETE ON smoke.usuario, smoke.materia, smoke.agenda, smoke.desempenho, "
+                    + "smoke.tarefa, smoke.topico, smoke.tempoestudo, smoke.jwt_identidade_email TO smoke_runtime");
+            sql.execute("GRANT USAGE ON SEQUENCE smoke.usuario_idusuario_seq, smoke.materia_idmateria_seq, "
+                    + "smoke.agenda_idagenda_seq, smoke.desempenho_iddesempenho_seq, smoke.tarefa_idtarefa_seq, "
+                    + "smoke.topico_idtopico_seq, smoke.tempoestudo_idtempoestudo_seq, smoke.jwt_identidade_email_id_seq TO smoke_runtime");
+        }
     }
 
     /** Controlled ownership probe on this disposable container only; always restored by the caller. */
@@ -188,12 +212,40 @@ final class PostgresHarness implements AutoCloseable {
 
     Flyway persistenceFlyway() {
         return Flyway.configure().dataSource(url(), "smoke_migrator", migrationPassword)
-                .locations("classpath:db/migration").schemas("ciclo_history").defaultSchema("ciclo_history")
+                .locations("classpath:db/migration").schemas("smoke").defaultSchema("smoke")
                 .table("flyway_schema_history_ciclo").createSchemas(false)
                 .placeholders(Map.of("ciclo_schema", "smoke"))
                 .initSql("SELECT set_config('eranitor.runtime_role','smoke_runtime',false), "
                         + "set_config('eranitor.public_roles','[\"smoke_public\"]',false)")
                 .baselineOnMigrate(false).cleanDisabled(true).validateOnMigrate(true).load();
+    }
+
+    /** Wrong-schema decoys for proving that explicit adoption refuses referential drift. */
+    void createPublicCatalogDecoys() throws SQLException {
+        try (var connection = DriverManager.getConnection(url(), container.getUsername(), container.getPassword());
+                var sql = connection.createStatement()) {
+            sql.execute("CREATE TABLE public.usuario (idusuario bigint PRIMARY KEY)");
+            sql.execute("CREATE SEQUENCE public.usuario_idusuario_seq AS integer");
+            sql.execute("GRANT REFERENCES ON public.usuario TO smoke_migrator");
+            sql.execute("GRANT USAGE ON SEQUENCE public.usuario_idusuario_seq TO smoke_migrator");
+        }
+    }
+
+    void restoreSyntheticBackup() throws IOException, InterruptedException {
+        verifyIdentity();
+        var result = container.execInContainer("sh", "-eu", "-c",
+                "export PGPASSWORD=\"$POSTGRES_PASSWORD\"; "
+                + "pg_dump --username \"$POSTGRES_USER\" --dbname \"$POSTGRES_DB\" --format=custom --file=/tmp/synthetic.dump; "
+                + "createdb --username \"$POSTGRES_USER\" --template=template0 eranitor_restore; "
+                + "pg_restore --username \"$POSTGRES_USER\" --dbname eranitor_restore --exit-on-error /tmp/synthetic.dump; "
+                + "rm /tmp/synthetic.dump");
+        if (result.getExitCode() != 0) throw new IllegalStateException("Synthetic container-only backup/restore failed");
+    }
+
+    Connection restoredConnection(boolean runtime) throws SQLException {
+        String restoredUrl = url().replace("/eranitor_smoke", "/eranitor_restore");
+        return DriverManager.getConnection(restoredUrl, runtime ? "smoke_runtime" : "smoke_migrator",
+                runtime ? runtimePassword : migrationPassword);
     }
 
     Connection runtimeConnection() throws SQLException { return DriverManager.getConnection(url(), "smoke_runtime", runtimePassword); }
