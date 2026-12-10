@@ -2,11 +2,11 @@
 
 ## Estado e limites
 
-Preparação documental P2.0 em 2026-12-08, sobre `docs/study-cycle-p1.1`, HEAD `2809a7ad5ebeb42ee51d5888605feafe94332b7b`; árvore inicialmente limpa. Ratificações registradas no [histórico](historico/DECISOES_E_HISTORICO.md#p20--ratificação-humana-e-preparação-2026-12-08). Este plano é uma proposta de engenharia para as fases seguintes, não autorização de execução. P2.0 aguarda validação independente; nenhuma implementação ou validação de runtime do módulo foi realizada.
+Preparação documental P2.0 em 2026-12-08, sobre `docs/study-cycle-p1.1`, HEAD `2809a7ad5ebeb42ee51d5888605feafe94332b7b`; árvore inicialmente limpa. Ratificações registradas no [histórico](historico/DECISOES_E_HISTORICO.md#p20--ratificação-humana-e-preparação-2026-12-08). Este plano é uma proposta de engenharia para as fases seguintes, não autorização de execução. P2.0 foi aprovada pelo supervisor na diretiva P2.1.1; este parágrafo registra a preparação original, sem implementação de negócio. O estado posterior da infraestrutura está em P2.1.2 abaixo.
 
 Escopo inicial autorizado: documentação e inspeção local. A diretiva posterior `DOCUMENTATION_FINALIZATION / P2.0` autoriza commit e push exclusivamente dos quatro documentos indicados, para revisão independente. Permanecem vedados Java, migrations executáveis, instalação, configuração de sistema, conexões de produção, frontend, merge e deploy. Cada fase exige autorização explícita e revisão independente antes de conclusão. Regras: [modelagem](modelagem.md), [contrato](api-contract.md); não se aprovam outras decisões de produto.
 
-## Evidência do backend e ambiente
+## Evidência do backend e ambiente — levantamento P2.0
 
 Caminhos de código abaixo são relativos à raiz. Versões gerenciadas foram lidas do BOM local `org.springframework.boot:spring-boot-dependencies:4.0.10`, não de um processo em execução.
 
@@ -121,12 +121,62 @@ Se Testcontainers continuar indisponível: executor CI com runtime compatível p
 ## Gates e pendências
 
 - [x] Branch/HEAD e árvore inicial conferidos; seis ratificações registradas, sem alterar proveniência histórica.
-- [ ] Validação independente deste diff e do plano antes de declarar P2.0 concluída.
-- [ ] Autorização humana específica de P2.1; nenhuma aprovação automática das fases seguintes.
-- [ ] Ambiente PostgreSQL 17 descartável e harness autorizados, JDK21 selecionado e dependências disponíveis.
+- [x] Validação independente P2.0 aprovada pelo supervisor na diretiva P2.1.1; a aprovação não valida runtime nem baseline.
+- [x] Autorização recortada para preflight P2.1.1 e infraestrutura P2.1.2; demais entregas P2.1 e fases seguintes não autorizadas automaticamente.
+- [x] Ambiente PostgreSQL 17 descartável e harness autorizados, JDK21 e dependências validados no smoke P2.1.2; não comprova o schema Eranitor.
 - [ ] Baseline integral sanitizado, equivalência V1, backup restaurável e ACLs demonstrados.
 - [ ] Resolver detalhes de mapping/flush/selagem e runner Flyway em revisão de engenharia P2.1–3.
 
 Produção permanece proibida nesta preparação. Mesmo após implementação, qualquer operação de produção exige autorização própria, backup/restore demonstrado, diff de schema/ACL revisado, papéis separados, conexão direta de migração, migrations fora do boot e estratégia de recuperação ensaiada. Aprovação de regra, implementação e resultado de teste devem permanecer estados separados.
 
-Validação documental local: `git diff --check` passou; conferência automatizada dos destinos de links locais, pares de cercas Markdown, status M-1/M-2/M-4/M-5 e checklists passou. Diff restrito aos três documentos canônicos e a este plano novo; HEAD preservado. Essas verificações foram feitas pelo autor e não substituem a validação independente pendente. Consulta ao daemon Docker falhou por permissão; nenhuma suíte Java/PostgreSQL foi executada.
+**Registro histórico da validação documental P2.0, anterior à aprovação do supervisor:** `git diff --check` passou; conferência automatizada dos destinos de links locais, pares de cercas Markdown, status M-1/M-2/M-4/M-5 e checklists passou. Diff restrito aos três documentos canônicos e a este plano novo; HEAD preservado. Essas verificações foram feitas pelo autor e não substituíam a validação independente então pendente. Naquela inspeção, a consulta ao daemon Docker falhou por permissão e nenhuma suíte Java/PostgreSQL foi executada.
+
+
+## P2.1.1 / P2.1.2 — infraestrutura isolada (2026-12-09)
+
+O supervisor aprovou P2.1.1 **com requisitos** B-09–B-12. Runtime e baseline continuavam não verificados naquela aprovação. P2.1.2 autoriza infraestrutura de testes, resolução Maven e PostgreSQL descartável; não autoriza negócio, V1 oficial, produção, commit/push, merge ou deploy. Branch `feature/study-cycle`, base `68f68fe4399e440cf3e13549fbfe61775450499a`; branches de origem e main preservadas.
+
+### Implementação e fronteiras
+
+- `pom.xml`: Enforcer exige JDK `[21,22)`; dependências Flyway e Testcontainers em **test scope**; Surefire preserva a descoberta anterior; perfil `pg-it` seleciona `*PostgresIT` com Failsafe e falha se não descobrir testes. Bindings `integration-test`/`verify` do parent foram conferidos no effective POM. Agente Mockito explícito nos forks evita self-attach bloqueado no sandbox, sem trocar versão ou desabilitar testes.
+- Versões resolvidas: Boot **4.0.10**, Flyway Core/PostgreSQL **11.14.1**, JDBC PostgreSQL **42.7.14**, Testcontainers PostgreSQL/JUnit Jupiter **2.0.5**, Enforcer **3.6.3**, Surefire/Failsafe **3.5.6**, Mockito **5.20.0**, JDK **21.0.13.1**, wrapper Maven **3.9.14**. As coordenadas novas 2.x são `testcontainers-postgresql` e `testcontainers-junit-jupiter`; imports conferidos nos JARs resolvidos. Sem alteração das versões gerenciadas.
+- **B-09** — `scripts/safe-migrations.py`: somente `info`, `validate`, `migrate`; autorização explícita em arquivo efêmero privado `0600`, com expiração e identidade do container. Exige URL exata de loopback, porta dinâmica autorizada, database sintético, papel migrador e credenciais presentes; rejeita todos os parâmetros JDBC. Reconfere identidade/label/imagem/porta no Docker local antes de conectar. Rejeita configurações JVM/Maven/Flyway/Spring herdadas e arquivos de configuração relevantes; usa POM temporário fixo, `.mvn` local vazio, `MAVEN_BASEDIR` fixo, sem mavenrc e settings global/usuário substituídos. Não repassa argumentos Maven arbitrários nem saída Maven/Flyway potencialmente sensível. As flags são `baselineOnMigrate=false`, `cleanDisabled=true`, `validateOnMigrate=true`.
+- O perfil manual `db-migrations` não tem executions e aponta **somente** para o smoke desta fase. **O perfil sozinho não é uma fronteira de segurança**: chamada Maven direta pode aceitar overrides; a via controlada é o script. O mecanismo protege contra herança/configuração acidental; não contra um operador que altere código, executáveis, cache Maven ou controle o Docker. Não é um runner de produção.
+- **B-10** — `src/test/java/com/eranitor/tcc/testinfra/`: um EnvironmentPostProcessor de teste impõe localização de config versionada antes de ConfigData/imports. Um initializer Boot e um customizer TestContext verificam o estado final antes dos beans, inclusive chamadas diretas a SpringApplication. Rejeitam imports indexados antes de ConfigData, fontes não enumeráveis desconhecidas, URLs externas, JNDI, caminhos Hikari/JPA alternativos e overrides de ambiente/JVM. H2 aceita somente URL em memória estrita, driver/dialeto e credenciais de teste; PostgreSQL exige a autorização criada pelo harness. Os recursos e registros Spring ficam exclusivamente em `src/test`.
+- **B-11** — `PostgresHarness`: `postgres:17.7-bookworm` oficial, credenciais efêmeras, porta dinâmica, tmpfs sem dados do host e reuse desativado. Bloqueia seletores Docker remotos; verifica identidade antes da readiness JDBC e antes dos acessos seguintes. Bootstrap local cria papéis migrador/runtime distintos, ambos sem superuser; Flyway roda explicitamente antes do contexto mínimo. `DynamicPropertySource` fornece apenas o datasource runtime autorizado. Cleanup remove autorização e container e exige inspeção independente com NotFound; falha de remoção não passa silenciosamente. Ryuk permanece habilitado.
+- **B-12** — `src/test/resources/db/smoke/V1__synthetic_probe.sql` cria somente a tabela sintética `smoke.probe` e grants de teste. **Não é V1 do Eranitor**, não foi derivado das entidades e não está em `src/main/resources/db/migration`. O contexto Spring mínimo não carrega `TccApplication`, entidades ou Hibernate contra schema incompleto. `ddl-auto=validate` da aplicação completa segue adiado até existir o schema anterior validado.
+
+### Execução reproduzível
+
+Pré-requisitos: JDK21 no caminho indicado, Python3 com biblioteca padrão, Maven Wrapper, Docker local autorizado e acesso aos repositórios para dependências/imagens ainda não armazenadas. Não fornecer variáveis Spring/Flyway/overrides JVM/Maven à execução isolada. O runner intencionalmente rejeita ambiente contaminado. Nesta fase ele fixa o caminho Linux do JDK21 e o socket `/var/run/docker.sock`; não oferece suporte portátil a outros layouts/endpoints.
+
+```bash
+# Regressão H2 e build normal: não inicia PostgreSQL nem executa migrations.
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -B package
+# Regressão + PostgreSQL/Flyway/ACLs: no Codex, requer aprovação específica de acesso ao Docker do host.
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -B -Ppg-it verify
+# Evidência de modelo/dependências, arquivos somente no target ignorado.
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -B -Ppg-it help:effective-pom -Doutput=target/p2-effective-pom.xml
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -B dependency:tree -DoutputFile=target/p2-dependency-tree.txt
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -B dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/p2-runtime-classpath.txt
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -v
+```
+
+O harness invoca o script com `--authorization ARQUIVO_EFEMERO --authorize-disposable --goal validate` e depois `migrate`. O arquivo só é válido enquanto o container identificado existir, expira em dez minutos e é removido no cleanup. Não persistir nem versionar seu conteúdo; não passar credenciais em argumentos. Não usar o perfil Maven direto como substituto da autorização. Nenhum `clean` ou `baseline` é exposto.
+
+### Evidência e revisão
+
+As primeiras tentativas tiveram falhas explícitas: instrumentação Mockito no sandbox, DNS dos repositórios Maven/Docker, duas inicializações PostgreSQL interrompidas antes dos testes, e um teste do runner que rejeitou variáveis exportadas pelo próprio Maven. As causas foram isoladas; nenhuma versão foi trocada, Ryuk não foi desabilitado e nenhum teste foi marcado skip. A chamada autorizada pelo harness agora entrega ambiente mínimo; a rejeição de configurações externas continua testada.
+
+A revisão independente encontrou e verificou a correção de: bypass por SpringApplication direto, fonte não enumerável, herança de `.mvn` ancestral e cleanup Docker silencioso. A conferência final também adicionou reprodução e correção de imports indexados antes de ConfigData. Testes de reprodução falharam antes das correções e passaram depois; a revisão estática independente não substitui a execução.
+
+Resultado final de execução: **build `verify` aprovado com JDK21**. Surefire executou **271 testes** (254 anteriores + 17 de infraestrutura), Failsafe executou **7 testes PostgreSQL**; ambos com **0 falhas, 0 erros e 0 skips**. Os 13 testes Python do runner passaram também, chamados por um dos testes Java e diretamente. Fonte dos totais: log da execução final `target/p2-final-verify.log`; relatórios antigos de tentativas focadas em Surefire não devem ser somados ao resultado final.
+
+PostgreSQL confirmou **17.7 (Debian 17.7-3.pgdg12+1)** via JDBC; imagem oficial obtida com digest `postgres@sha256:86e0b703649d7a792bd9243ee28afc9d8f7c6b2b5638077c9d6882d4d472bbfd`. Os sete testes demonstraram: conectividade/versão, Flyway explícito e schema history, validate, migrate repetido sem duplicação, migrador distinto sem superuser, DML runtime permitido, DDL runtime negado, rollback, runner controlado e rejeição de ambiente contaminado, além do contexto Spring mínimo com propriedades dinâmicas. Cleanup foi conferido independentemente após cada harness; a consulta final do host não encontrou containers com a label smoke. A falha anterior do runner também percorreu cleanup sem ocultar a falha do teste.
+
+O Enforcer aceitou JDK21 durante o build e rejeitou JDK25 no teste negativo com `[21,22)`. Effective POM e dependency tree foram gerados; os bindings Failsafe e as versões/scopes foram inspecionados. O classpath runtime resolvido e o JAR empacotado não contêm Flyway/Testcontainers; o JAR também não contém classes testinfra, smoke SQL, configs/registro Spring de teste ou logback-test. O build normal `package` passou sem iniciar migrations; `pg-it` somente executa migrations dentro do setup explícito dos testes. As falhas de DNS anteriores foram transitórias e superadas, sem mudança de sistema. A limitação de acesso ao Docker **dentro do sandbox** permanece; as execuções de container foram aprovadas individualmente e realizadas pelo usuário normal fora dele. Baseline V1, equivalência de schema, backup restaurado, ACLs do ambiente existente e autorização de produção continuam pendentes. ACLs de smoke demonstram apenas os papéis do schema sintético. Não houve conexão a produção nem migration oficial; ao encerrar a implementação, a publicação ainda aguardava autorização. P2.1.2 pode ser submetida à revisão de encerramento; não foi declarada concluída automaticamente nem avançou para outra fase.
+
+
+### Publicação para auditoria independente
+
+A diretiva humana `IMPLEMENTATION_PUBLICATION / P2.1.2` autorizou commit e push exclusivamente dos 17 arquivos desta entrega (14 novos e 3 modificados). Os resultados reportados receberam avaliação favorável; a auditoria independente integral do código permanece **pendente**, e a conclusão de P2.1.2 **não foi aprovada**. As revisões pontuais de segurança registradas acima não equivalem a essa auditoria. A publicação não autoriza implementação adicional, acesso a produção, merge, deploy ou avanço automático para P2.1.3. Os logs brutos, exports Maven, artefatos e autorizações efêmeras não integram a publicação.

@@ -107,6 +107,12 @@
 			<artifactId>h2</artifactId>
 			<scope>test</scope>
 		</dependency>
+        <!-- Infraestrutura de teste apenas; fora do runtime empacotado. -->
+        <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-postgresql</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-core</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId><scope>test</scope></dependency>
+
 	</dependencies>
 
 	<build>
@@ -159,7 +165,59 @@
 					</execution>
 				</executions>
 			</plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId>
+                <executions><execution><id>jdk-21-only</id><goals><goal>enforce</goal></goals>
+                    <configuration><rules><requireJavaVersion><version>[21,22)</version></requireJavaVersion></rules></configuration>
+                </execution></executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar</argLine>
+                    <systemPropertyVariables>
+                        <spring.config.location>classpath:/application-test.properties</spring.config.location>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+
 		</plugins>
 	</build>
 
+    <profiles>
+        <profile>
+            <id>pg-it</id>
+            <build><plugins><plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <includes><include>**/*PostgresIT.java</include></includes>
+                    <failIfNoTests>true</failIfNoTests><forkCount>1</forkCount><reuseForks>false</reuseForks>
+                    <argLine>-javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar</argLine>
+                    <systemPropertyVariables>
+                        <spring.config.location>classpath:/application-ciclo-integration.properties</spring.config.location>
+                        <junit.jupiter.execution.parallel.enabled>false</junit.jupiter.execution.parallel.enabled>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin></plugins></build>
+        </profile>
+        <!-- Manual somente. O perfil isolado não constitui fronteira de segurança. -->
+        <profile>
+            <id>db-migrations</id>
+            <build><plugins><plugin>
+                <groupId>org.flywaydb</groupId><artifactId>flyway-maven-plugin</artifactId><version>${flyway.version}</version>
+                <configuration>
+                    <url>${env.ERANITOR_MIGRATION_URL}</url><user>${env.ERANITOR_MIGRATION_USER}</user>
+                    <password>${env.ERANITOR_MIGRATION_PASSWORD}</password>
+                    <baselineOnMigrate>false</baselineOnMigrate><cleanDisabled>true</cleanDisabled><validateOnMigrate>true</validateOnMigrate>
+                    <locations><location>filesystem:${project.basedir}/src/test/resources/db/smoke</location></locations>
+                    <schemas><schema>smoke</schema></schemas><defaultSchema>smoke</defaultSchema>
+                    <createSchemas>false</createSchemas>
+                </configuration>
+                <dependencies>
+                    <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId><version>${flyway.version}</version></dependency>
+                    <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><version>${postgresql.version}</version></dependency>
+                </dependencies>
+            </plugin></plugins></build>
+        </profile>
+    </profiles>
 </project>

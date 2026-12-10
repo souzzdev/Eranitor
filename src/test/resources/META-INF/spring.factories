@@ -1,0 +1,3 @@
+org.springframework.boot.EnvironmentPostProcessor=com.eranitor.tcc.testinfra.IsolatedTestEnvironment
+org.springframework.test.context.ContextCustomizerFactory=com.eranitor.tcc.testinfra.IsolatedTestContextFactory
+org.springframework.context.ApplicationContextInitializer=com.eranitor.tcc.testinfra.IsolatedBootContext
