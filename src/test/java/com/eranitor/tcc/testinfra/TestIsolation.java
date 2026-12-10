@@ -31,7 +31,7 @@ public final class TestIsolation {
             if (key.startsWith("SPRING_") || key.startsWith("FLYWAY_")
                     || key.startsWith("HIBERNATE_") || key.startsWith("JAKARTA_PERSISTENCE_")
                     || Set.of("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "JAVA_OPTS", "MAVEN_OPTS", "MAVEN_ARGS").contains(key)) {
-                if (!entry.getValue().isBlank()) throw unsafe();
+                if (!entry.getValue().isBlank()) throw rejection();
             }
         }
         for (var entry : system.entrySet()) {
@@ -40,7 +40,7 @@ public final class TestIsolation {
             String normalized = key.toLowerCase().replace("-", "").replace("_", "").replace(".", "");
             if ((normalized.startsWith("spring") && !key.startsWith("spring.test."))
                     || normalized.startsWith("flyway") || normalized.startsWith("hibernate")
-                    || normalized.startsWith("jakartapersistence")) throw unsafe();
+                    || normalized.startsWith("jakartapersistence")) throw rejection();
         }
     }
 
@@ -52,7 +52,7 @@ public final class TestIsolation {
                 if (!Set.of("org.springframework.boot.context.properties.source.ConfigurationPropertySourcesPropertySource",
                         "org.springframework.boot.env.RandomValuePropertySource",
                         "org.springframework.core.env.PropertySource$StubPropertySource").contains(source.getClass().getName())) {
-                    throw unsafe();
+                    throw rejection();
                 }
                 continue;
             }
@@ -62,19 +62,19 @@ public final class TestIsolation {
                         || normalized.startsWith("springjpa") || normalized.startsWith("springflyway")
                         || normalized.startsWith("springsqlinit") || normalized.startsWith("springjndi")
                         || normalized.startsWith("hibernate") || normalized.startsWith("jakartapersistence");
-                if (databasePath && !DATABASE_KEYS.contains(key)) throw unsafe();
-                if (normalized.startsWith("springconfig") && !key.equals("spring.config.location")) throw unsafe();
+                if (databasePath && !DATABASE_KEYS.contains(key)) throw rejection();
+                if (normalized.startsWith("springconfig") && !key.equals("spring.config.location")) throw rejection();
             }
         }
         String location = env.getProperty("spring.config.location");
-        if (location != null && !CONFIG_LOCATIONS.contains(location)) throw unsafe();
+        if (location != null && !CONFIG_LOCATIONS.contains(location)) throw rejection();
         if (!"false".equals(env.getProperty("spring.flyway.enabled"))
-                || !"never".equals(env.getProperty("spring.sql.init.mode"))) throw unsafe();
+                || !"never".equals(env.getProperty("spring.sql.init.mode"))) throw rejection();
         String url = env.getProperty("spring.datasource.url", "");
         if (url.startsWith("jdbc:postgresql:")) {
             var permit = postgresPermit;
             if (permit.isEmpty() || !permit.entrySet().stream()
-                    .allMatch(e -> e.getValue().equals(env.getProperty(e.getKey())))) throw unsafe();
+                    .allMatch(e -> e.getValue().equals(env.getProperty(e.getKey())))) throw rejection();
             return;
         }
         if (!url.matches("jdbc:h2:mem:[a-zA-Z0-9_]+;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE")
@@ -82,10 +82,14 @@ public final class TestIsolation {
                 || !"".equals(env.getProperty("spring.datasource.password"))
                 || !"org.h2.Driver".equals(env.getProperty("spring.datasource.driver-class-name"))
                 || !"org.hibernate.dialect.H2Dialect".equals(env.getProperty("spring.jpa.database-platform"))
-                || !"create-drop".equals(env.getProperty("spring.jpa.hibernate.ddl-auto"))) throw unsafe();
+                || !"create-drop".equals(env.getProperty("spring.jpa.hibernate.ddl-auto"))) throw rejection();
     }
 
-    private static IllegalStateException unsafe() {
-        return new IllegalStateException("Unsafe test configuration rejected before datasource creation");
+    public static final class IsolationRejectedException extends IllegalStateException {
+        private IsolationRejectedException() { super("TEST_ISOLATION_REJECTED"); }
     }
+
+    static boolean hasPostgresPermit() { return !postgresPermit.isEmpty(); }
+
+    static IsolationRejectedException rejection() { return new IsolationRejectedException(); }
 }

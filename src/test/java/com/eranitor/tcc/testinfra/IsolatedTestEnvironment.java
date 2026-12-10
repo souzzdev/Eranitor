@@ -24,7 +24,7 @@ public final class IsolatedTestEnvironment implements EnvironmentPostProcessor, 
                     String normalized = key.toLowerCase(java.util.Locale.ROOT)
                             .replace("-", "").replace("_", "").replace(".", "");
                     if (normalized.startsWith("springconfig") && !key.equals("spring.config.location")) {
-                        throw new IllegalStateException("External test configuration rejected");
+                        throw TestIsolation.rejection();
                     }
                 }
             }
@@ -32,7 +32,7 @@ public final class IsolatedTestEnvironment implements EnvironmentPostProcessor, 
         String location = env.getProperty("spring.config.location", "classpath:/application-test.properties");
         if (!location.equals("classpath:/application-test.properties")
                 && !location.equals("classpath:/application-ciclo-integration.properties")) {
-            throw new IllegalStateException("External test config location rejected");
+            throw TestIsolation.rejection();
         }
         env.getPropertySources().addFirst(new MapPropertySource("isolatedTestConfig", Map.of("spring.config.location", location)));
     }

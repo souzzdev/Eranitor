@@ -31,10 +31,23 @@ class SmokePostgresIT {
     @Test void runtimeCanWriteButCannotCreateOrAlterSchema() throws Exception {
         try (var connection = harness.runtimeConnection(); var sql = connection.createStatement()) {
             sql.executeUpdate("insert into smoke.probe(id, value) values (1, 'runtime')");
-            assertThrows(java.sql.SQLException.class, () -> sql.execute("create table smoke.forbidden(id integer)"));
-            assertThrows(java.sql.SQLException.class, () -> sql.execute("alter table smoke.probe add column forbidden integer"));
-            assertThrows(java.sql.SQLException.class, () -> sql.execute("create table public.forbidden(id integer)"));
-            sql.executeUpdate("delete from smoke.probe where id=1");
+            for (String ddl : java.util.List.of("create table smoke.forbidden(id integer)",
+                    "alter table smoke.probe add column forbidden integer", "create table public.forbidden(id integer)")) {
+                var denied = assertThrows(java.sql.SQLException.class, () -> sql.execute(ddl));
+                assertEquals("42501", denied.getSQLState());
+            }
+            try (var absent = sql.executeQuery("select to_regclass('smoke.forbidden'), to_regclass('public.forbidden'), "
+                    + "(select count(*) from information_schema.columns where table_schema='smoke' and table_name='probe' and column_name='forbidden')")) {
+                assertTrue(absent.next());
+                org.junit.jupiter.api.Assertions.assertNull(absent.getObject(1));
+                org.junit.jupiter.api.Assertions.assertNull(absent.getObject(2));
+                assertEquals(0, absent.getInt(3));
+            }
+            assertEquals(1, sql.executeUpdate("update smoke.probe set value='still functional' where id=1"));
+            try (var allowed = sql.executeQuery("select value from smoke.probe where id=1")) {
+                assertTrue(allowed.next()); assertEquals("still functional", allowed.getString(1));
+            }
+            assertEquals(1, sql.executeUpdate("delete from smoke.probe where id=1"));
         }
     }
 
@@ -65,4 +78,61 @@ class SmokePostgresIT {
     @Test void controlledRunnerRejectsInheritedExternalTarget() throws Exception {
         assertNotEquals(0, harness.runner("validate", true));
     }
+    @Test void cleanupAfterContainerRoleAndMigrationInitializationFailures() {
+        for (var point : java.util.List.of(PostgresHarness.FailurePoint.CONTAINER_INITIALIZATION,
+                PostgresHarness.FailurePoint.ROLE_INITIALIZATION, PostgresHarness.FailurePoint.MIGRATION)) {
+            var captured = new java.util.concurrent.atomic.AtomicReference<PostgresHarness>();
+            var failure = assertThrows(PostgresHarness.SetupFailure.class, () -> {
+                try (var unexpected = PostgresHarness.start(point, captured::set)) {
+                    org.junit.jupiter.api.Assertions.fail("The requested failure was not exercised");
+                }
+            });
+            assertEquals(point, failure.stage);
+            assertEquals(point, failure.observedFailure, "Unrelated setup errors must not satisfy the fixture");
+            assertCleaned(captured.get());
+        }
+    }
+
+    @Test void cleanupRevokesPermitAndAuthorizationAfterNormalExecution() {
+        PostgresHarness completed = PostgresHarness.start();
+        org.springframework.mock.env.MockEnvironment stale = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("spring.flyway.enabled", "false").withProperty("spring.sql.init.mode", "never");
+        try (completed) {
+            completed.runtimeProperties().forEach(stale::setProperty);
+            TestIsolation.verifyContext(stale);
+            assertTrue(java.nio.file.Files.exists(completed.authorizationFile()));
+        }
+        assertCleaned(completed);
+        assertThrows(TestIsolation.IsolationRejectedException.class, () -> TestIsolation.verifyContext(stale));
+    }
+
+    @Test void cleanupWhenSpringContextFailsAfterHarnessStarts() {
+        var listener = new org.junit.platform.launcher.listeners.SummaryGeneratingListener();
+        var request = org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.request()
+                .selectors(org.junit.platform.engine.discovery.DiscoverySelectors.selectClass(
+                        SmokeContextPostgresIT.FailingContextFixture.class)).build();
+        org.junit.platform.launcher.core.LauncherFactory.create().execute(request, listener);
+        var summary = listener.getSummary();
+        assertEquals(1, summary.getTestsFailedCount(), "The nested fixture must fail deliberately");
+        assertEquals(0, summary.getTestsSkippedCount());
+        Throwable cause = summary.getFailures().getFirst().getException();
+        while (cause != null && !(cause instanceof SmokeContextPostgresIT.DeliberateContextFailure)) cause = cause.getCause();
+        assertTrue(cause instanceof SmokeContextPostgresIT.DeliberateContextFailure,
+                "An unrelated startup error must not satisfy the failure fixture");
+        assertCleaned(SmokeContextPostgresIT.completedHarness());
+        var stale = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("spring.flyway.enabled", "false").withProperty("spring.sql.init.mode", "never");
+        SmokeContextPostgresIT.lastProperties().forEach(stale::setProperty);
+        assertThrows(TestIsolation.IsolationRejectedException.class, () -> TestIsolation.verifyContext(stale));
+    }
+
+    private static void assertCleaned(PostgresHarness completed) {
+        assertNotEquals(null, completed.containerIdentity());
+        assertThrows(com.github.dockerjava.api.exception.NotFoundException.class,
+                () -> org.testcontainers.DockerClientFactory.instance().client()
+                        .inspectContainerCmd(completed.containerIdentity()).exec());
+        assertFalse(java.nio.file.Files.exists(completed.authorizationFile()));
+        assertFalse(TestIsolation.hasPostgresPermit());
+    }
+
 }

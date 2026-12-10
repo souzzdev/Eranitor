@@ -180,3 +180,36 @@ O Enforcer aceitou JDK21 durante o build e rejeitou JDK25 no teste negativo com 
 ### Publicação para auditoria independente
 
 A diretiva humana `IMPLEMENTATION_PUBLICATION / P2.1.2` autorizou commit e push exclusivamente dos 17 arquivos desta entrega (14 novos e 3 modificados). Os resultados reportados receberam avaliação favorável; a auditoria independente integral do código permanece **pendente**, e a conclusão de P2.1.2 **não foi aprovada**. As revisões pontuais de segurança registradas acima não equivalem a essa auditoria. A publicação não autoriza implementação adicional, acesso a produção, merge, deploy ou avanço automático para P2.1.3. Os logs brutos, exports Maven, artefatos e autorizações efêmeras não integram a publicação.
+
+
+## Remediação dirigida B-13–B-16 — P2.1.2 (2026-12-09)
+
+Fonte: diretiva `TARGETED_IMPLEMENTATION_REMEDIATION`, base `8aab0b305ac985ff172a0d998d12dd866b3f7e90`, branch `feature/study-cycle`. O supervisor aceitou arquitetura e escopo e condicionou o encerramento à remediação. Foram autorizados somente esses ajustes, testes descartáveis e commit/push após validação; negócio, migrations oficiais, produção, merge, deploy e avanço automático continuam proibidos. Esta seção atualiza a evidência da entrega; os números da publicação anterior acima são preservados como histórico.
+
+| Finding | Alteração e prova executada |
+|---|---|
+| B-13 | O harness publica `5432/tcp` somente em `127.0.0.1`, com porta de host atribuída dinamicamente pelo Docker. A inspeção real exige mapa de portas exato, um único binding e porta autorizada, antes da readiness JDBC e dos acessos posteriores. O runner aplica a mesma restrição ao mapa inteiro. Negativos cobrem wildcard IPv4/IPv6, endereço inesperado, binding misto, porta incorreta e porta publicada adicional. As verificações reais ocorreram em todos os containers dos testes PostgreSQL. |
+| B-14 | A autorização completa é revalidada imediatamente antes de iniciar Maven, depois da inspeção de identidade e da preparação temporária: expiração, campos, destino, papel e credenciais. Um relógio simulado expira a autorização durante a inspeção; o mock do subprocesso comprova que Maven não é iniciado. Configurações herdadas e autorizações inválidas também são rejeitadas sem chegar ao subprocesso Maven. |
+| B-15 | Os três DDLs não autorizados exigem SQLException com SQLSTATE **42501**; os testes conferem ausência das tabelas/coluna proibidas e DML autorizado ainda funcional depois das rejeições. A exceção de isolamento agora possui tipo e código próprios, `IsolationRejectedException` / `TEST_ISOLATION_REJECTED`: startup com erro não relacionado não satisfaz as asserções. Um sentinela HTTP em loopback registra **zero requisições** e um sentinela de datasource registra **zero criações** antes da rejeição. |
+| B-16 | O contexto Spring usa recurso de lifecycle no Store de classe do JUnit, cujo fechamento independe de `AfterAll` ou de injeção Spring bem-sucedida. Cenários comprovam remoção do container/arquivo de autorização e revogação do permit após falha de inicialização do container, erro PostgreSQL de role duplicada (**42710**), erro Flyway por fixture ausente, falha deliberada do contexto Spring e término normal. Os cenários de startup exigem etapa e categoria de causa observadas, evitando aceitar erro genérico ou fallback como prova. Uma configuração com propriedades antigas é rejeitada após cleanup. |
+
+Para executar a falha Spring pelo lifecycle real do JUnit sem transformar o teste externo em falha, foi adicionada apenas a dependência **test scope** `org.junit.platform:junit-platform-launcher:6.0.3`, gerenciada pelo BOM já existente. Nenhuma dependência foi atualizada. A fixture interna gera **uma falha intencional**, de tipo conferido pelo teste externo, e seu fechamento é verificado; ela não é contada como falha inesperada nem somada aos totais Maven. Permanece o contrato CloseableResource do JUnit (também AutoCloseable), depreciado na versão 6 atual, sem supressão de warnings, mudança de versão ou relaxamento do cleanup.
+
+### Execução e resultado da remediação
+
+Com JDK **21.0.13.1**, wrapper Maven **3.9.14**, PostgreSQL **17.7**, Flyway **11.14.1** e Testcontainers **2.0.5**, foram executados:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -q
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -B -o -Ppg-it verify
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -B -o dependency:tree -DoutputFile=target/remediation-dependency-tree.txt
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -B -o dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/remediation-runtime-classpath.txt
+```
+
+O `verify` final aprovou **274 testes Surefire** (254 anteriores + 20 de isolamento/infraestrutura), **10 testes PostgreSQL Failsafe**, **0 falhas inesperadas, 0 erros e 0 skips**. Os **18 testes Python** passaram e também são invocados por um teste Java; não somá-los novamente ao total Surefire. Fonte local: `target/remediation-final-verify.log`, sem publicação do log bruto. O Docker foi acessado fora do sandbox mediante aprovação específica; a consulta final não encontrou containers smoke remanescentes. O sentinela HTTP abre somente loopback e também exige executor com permissão para sockets locais; no sandbox restrito, o primeiro ensaio foi negado por permissão e repetido no host autorizado, sem skip ou alteração de sistema.
+
+A árvore e o classpath runtime foram conferidos e o JAR final foi inspecionado: Flyway, Testcontainers e o launcher de teste ficam fora do runtime; nenhum SQL smoke, classe testinfra, configuração/registro Spring de teste ou logback-test integra o artefato de produção. `git diff --check` e a revisão de segurança de publicação são gates antes do commit. Não publicar os arquivos `target/`, autorizações, caches ou saídas brutas.
+
+Testes de reprodução falharam antes das correções B-13/B-14 e da checagem de porta adicional. A revisão independente do recorte identificou e verificou a correção do mapa de portas incompleto no runner e de uma asserção de falha de migration que podia aceitar falso positivo; não restaram findings concretos nessa revisão estática. Ela não substitui a ratificação de encerramento pelo supervisor.
+
+Limites preservados: apenas Docker local/Linux/JDK no layout documentado; nenhuma proteção é prometida contra operador hostil com controle de Docker, repositório ou executáveis. Classes continuam sequenciais e os forks não são reutilizados. O schema é sintético; equivalência V1, restauração, ACLs do ambiente existente e Hibernate validate completo continuam pendentes para as etapas correspondentes. Publicação após os gates não conclui automaticamente P2.1.2 nem autoriza P2.1.3.

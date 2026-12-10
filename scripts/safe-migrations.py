@@ -53,7 +53,8 @@ def validate_authorization(document):
         fail()
     if not re.fullmatch('[a-f0-9]{32}', str(document['token'])) or document['user'] != 'smoke_migrator':
         fail()
-    if type(document['expiresAt']) is not int or not time.time() < document['expiresAt'] <= time.time() + 900:
+    now = time.time()
+    if type(document['expiresAt']) is not int or not now < document['expiresAt'] <= now + 900:
         fail()
     validate_target(document['url'], document['port'])
     validate_password(document['password'])
@@ -75,12 +76,16 @@ def inspect_container(document):
     if len(containers) != 1:
         fail()
     container = containers[0]
-    bindings = container.get('NetworkSettings', {}).get('Ports', {}).get('5432/tcp', [])
+    published = container.get('NetworkSettings', {}).get('Ports', {})
+    bindings = published.get('5432/tcp', [])
     if (container.get('Id') != document['containerId'] or not container.get('State', {}).get('Running')
             or container.get('Config', {}).get('Image') != IMAGE
             or container.get('Config', {}).get('Labels', {}).get('com.eranitor.smoke') != document['token']
             or any(m.get('Type') == 'bind' for m in container.get('Mounts', []))
-            or not any(b.get('HostPort') == str(document['port']) and b.get('HostIp') in ('127.0.0.1', '0.0.0.0') for b in bindings)):
+            or set(published) != {'5432/tcp'}
+            or len(bindings) != 1
+            or bindings[0].get('HostPort') != str(document['port'])
+            or bindings[0].get('HostIp') != '127.0.0.1'):
         fail()
 
 def inspect_config_sources():
@@ -114,6 +119,7 @@ def isolated_pom():
     </plugin></plugins></build></project>'''
 
 def execute(document, goal):
+    validate_authorization(document)
     with tempfile.TemporaryDirectory(prefix='eranitor-runner-') as directory:
         work = Path(directory)
         # Stop Maven's upward search before /tmp/.mvn or /.mvn can inject options.
@@ -128,6 +134,9 @@ def execute(document, goal):
         command = [str(ROOT / 'mvnw'), '-B', '-ntp', '-s', str(settings), '-gs', str(settings),
                    '-f', str(work / 'pom.xml'), f'org.flywaydb:flyway-maven-plugin:11.14.1:{goal}']
         inspect_container(document)
+        # Identity inspection and temporary-file work may outlive the authorization.
+        # Recheck every field at the last boundary before Maven can open JDBC.
+        validate_authorization(document)
         result = subprocess.run(command, cwd=work, env=environment, capture_output=True, timeout=180)
         # Maven/Flyway output may contain URLs or passwords on failure; never forward it.
         if result.returncode:

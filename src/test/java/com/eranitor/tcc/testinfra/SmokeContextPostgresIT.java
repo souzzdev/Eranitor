@@ -2,7 +2,6 @@ package com.eranitor.tcc.testinfra;
 
 import java.sql.Connection;
 import javax.sql.DataSource;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,16 +19,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest(classes = SmokeContextPostgresIT.SmokeConfiguration.class,
         webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("ciclo-integration")
+@org.junit.jupiter.api.extension.ExtendWith(SmokeContextPostgresIT.HarnessLifecycle.class)
 class SmokeContextPostgresIT {
     private static PostgresHarness harness;
+    private static java.util.Map<String, String> properties;
+    static PostgresHarness completedHarness() { return harness; }
+    static java.util.Map<String, String> lastProperties() { return properties; }
+
+    private record HarnessResource(PostgresHarness owner)
+            implements org.junit.jupiter.api.extension.ExtensionContext.Store.CloseableResource, AutoCloseable {
+        @Override public void close() { owner.close(); }
+    }
+
+    static class HarnessLifecycle implements org.junit.jupiter.api.extension.BeforeAllCallback {
+        @Override public void beforeAll(org.junit.jupiter.api.extension.ExtensionContext context) {
+            harness = PostgresHarness.start();
+            // The class-scoped store is closed even if Spring injection/context creation fails.
+            context.getStore(org.junit.jupiter.api.extension.ExtensionContext.Namespace.create(HarnessLifecycle.class))
+                    .put("smoke-harness", new HarnessResource(harness));
+        }
+    }
     @Autowired DataSource datasource;
     @Autowired Environment environment;
 
     @DynamicPropertySource static void containerProperties(DynamicPropertyRegistry registry) {
-        harness = PostgresHarness.start(); // Explicit Flyway before context/beans.
-        harness.runtimeProperties().forEach((key, value) -> registry.add(key, () -> value));
+        properties = harness.runtimeProperties(); // Flyway already ran in the managed class scope.
+        properties.forEach((key, value) -> registry.add(key, () -> value));
     }
-    @AfterAll static void cleanup() { if (harness != null) harness.close(); }
 
     @Test void springUsesOnlyAuthorizedRuntimeConnection() throws Exception {
         try (Connection connection = datasource.getConnection(); var result = connection.createStatement().executeQuery("select current_user")) {
@@ -53,4 +69,16 @@ class SmokeContextPostgresIT {
             return dataSource;
         }
     }
+    @SpringBootTest(classes = FailingConfiguration.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+    static class FailingContextFixture extends SmokeContextPostgresIT {}
+
+    static final class DeliberateContextFailure extends RuntimeException {
+        DeliberateContextFailure() { super("DELIBERATE_SMOKE_CONTEXT_FAILURE"); }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class FailingConfiguration extends SmokeConfiguration {
+        @Bean Object deliberateFailure() { throw new DeliberateContextFailure(); }
+    }
+
 }

@@ -17,6 +17,31 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /** Disposable synthetic schema only. Never initializes the Eranitor application. */
 final class PostgresHarness implements AutoCloseable {
     static final String IMAGE = "postgres:17.7-bookworm";
+    enum FailurePoint { NONE, CONTAINER_INITIALIZATION, ROLE_INITIALIZATION, MIGRATION }
+    static final class SetupFailure extends IllegalStateException {
+        final FailurePoint stage;
+        final FailurePoint observedFailure;
+        SetupFailure(FailurePoint stage, Exception cause) {
+            super("Disposable PostgreSQL smoke setup failed; no fallback permitted");
+            this.stage = stage;
+            this.observedFailure = classify(cause);
+        }
+        private static FailurePoint classify(Throwable cause) {
+            while (cause != null) {
+                if (cause instanceof DeliberateContainerFailure) return FailurePoint.CONTAINER_INITIALIZATION;
+                if (cause instanceof SQLException sql && "42710".equals(sql.getSQLState())) return FailurePoint.ROLE_INITIALIZATION;
+                if (cause instanceof org.flywaydb.core.api.FlywayException
+                        && cause.getMessage() != null && cause.getMessage().contains("db/absent-smoke-fixture")) {
+                    return FailurePoint.MIGRATION;
+                }
+                cause = cause.getCause();
+            }
+            return FailurePoint.NONE;
+        }
+    }
+    private static final class DeliberateContainerFailure extends IllegalStateException {}
+    private final FailurePoint failurePoint;
+    private String lastContainerId;
     private final String token = random();
     private final String migrationPassword = random();
     private final String runtimePassword = random();
@@ -24,18 +49,41 @@ final class PostgresHarness implements AutoCloseable {
         @Override protected void waitUntilContainerStarted() {
             // JdbcDatabaseContainer's default readiness probe opens JDBC: verify identity first.
             verifyIdentity();
+            if (failurePoint == FailurePoint.CONTAINER_INITIALIZATION) {
+                throw new DeliberateContainerFailure();
+            }
             super.waitUntilContainerStarted();
         }
     }.withDatabaseName("eranitor_smoke").withUsername("smoke_bootstrap").withPassword(random())
             .withLabel("com.eranitor.smoke", token).withReuse(false)
-            .withTmpFs(Map.of("/var/lib/postgresql/data", "rw"));
+            .withTmpFs(Map.of("/var/lib/postgresql/data", "rw"))
+            .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
+                    new com.github.dockerjava.api.model.PortBinding(
+                            com.github.dockerjava.api.model.Ports.Binding.bindIp("127.0.0.1"),
+                            new com.github.dockerjava.api.model.ExposedPort(5432))));
     private Path authorization;
+
+    private PostgresHarness(FailurePoint failurePoint) {
+        this.failurePoint = failurePoint;
+        container.withStartupAttempts(1);
+    }
+
+    String containerIdentity() { return lastContainerId; }
+    Path authorizationFile() { return authorization; }
 
     private static String random() { return UUID.randomUUID().toString().replace("-", ""); }
 
     static PostgresHarness start() {
-        var harness = new PostgresHarness();
+        return start(FailurePoint.NONE, ignored -> {});
+    }
+
+    static PostgresHarness start(FailurePoint failurePoint, java.util.function.Consumer<PostgresHarness> observer) {
+        var harness = new PostgresHarness(failurePoint);
+        FailurePoint stage = FailurePoint.CONTAINER_INITIALIZATION;
         try {
+            observer.accept(harness);
+            harness.authorization = Files.createTempFile("eranitor-smoke-", ".json",
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             // Reject remote Docker selectors before Testcontainers can create anything.
             if (System.getenv("DOCKER_HOST") != null && !System.getenv("DOCKER_HOST").equals("unix:///var/run/docker.sock")
                     || System.getenv("DOCKER_CONTEXT") != null
@@ -48,20 +96,41 @@ final class PostgresHarness implements AutoCloseable {
             }
             harness.container.start();
             harness.verifyIdentity();
+            stage = FailurePoint.ROLE_INITIALIZATION;
             harness.initializeRoles();
+            stage = FailurePoint.MIGRATION;
+            if (failurePoint == FailurePoint.MIGRATION) {
+                // Exercise a real Flyway validation failure, never an official migration.
+                Flyway.configure().dataSource(harness.url(), "smoke_migrator", harness.migrationPassword)
+                        .locations("classpath:db/absent-smoke-fixture").failOnMissingLocations(true).load().migrate();
+            }
             harness.flyway().migrate();
             harness.flyway().validate();
+            stage = FailurePoint.NONE;
             harness.writeAuthorization();
             return harness;
         } catch (Exception ex) {
             harness.close();
             // Do not propagate JDBC/SQL configuration values in diagnostic output.
-            throw new IllegalStateException("Disposable PostgreSQL smoke setup failed; no fallback permitted");
+            throw new SetupFailure(stage, ex);
+        }
+    }
+
+    static void verifyBindings(com.github.dockerjava.api.model.Ports ports, int expectedPort) {
+        var bindings = ports == null ? null : ports.getBindings();
+        var postgres = new com.github.dockerjava.api.model.ExposedPort(5432);
+        var published = bindings == null ? null : bindings.get(postgres);
+        if (bindings == null || bindings.size() != 1 || published == null || published.length != 1
+                || !"127.0.0.1".equals(published[0].getHostIp())
+                || !Integer.toString(expectedPort).equals(published[0].getHostPortSpec())) {
+            throw new IllegalStateException("Unexpected disposable PostgreSQL port bindings");
         }
     }
 
     private void verifyIdentity() {
-        var info = container.getDockerClient().inspectContainerCmd(container.getContainerId()).exec();
+        lastContainerId = container.getContainerId();
+        var info = container.getDockerClient().inspectContainerCmd(lastContainerId).exec();
+        verifyBindings(info.getNetworkSettings().getPorts(), container.getMappedPort(5432));
         if (!Boolean.TRUE.equals(info.getState().getRunning())
                 || !IMAGE.equals(info.getConfig().getImage())
                 || !token.equals(info.getConfig().getLabels().get("com.eranitor.smoke"))
@@ -82,6 +151,9 @@ final class PostgresHarness implements AutoCloseable {
                 var sql = connection.createStatement()) {
             sql.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
             sql.execute("CREATE ROLE smoke_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD '" + migrationPassword + "'");
+            if (failurePoint == FailurePoint.ROLE_INITIALIZATION) {
+                sql.execute("CREATE ROLE smoke_migrator"); // Deliberate duplicate role: real PostgreSQL failure.
+            }
             sql.execute("CREATE ROLE smoke_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD '" + runtimePassword + "'");
             sql.execute("CREATE SCHEMA smoke AUTHORIZATION smoke_migrator");
             sql.execute("GRANT USAGE ON SCHEMA smoke TO smoke_runtime");
@@ -106,7 +178,6 @@ final class PostgresHarness implements AutoCloseable {
     }
 
     private void writeAuthorization() throws IOException {
-        authorization = Files.createTempFile("eranitor-smoke-", ".json", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         Files.writeString(authorization, """
                 {"containerId":"%s","token":"%s","port":%d,"url":"%s","user":"smoke_migrator","password":"%s","expiresAt":%d}
                 """.formatted(container.getContainerId(), token, container.getMappedPort(5432), url(), migrationPassword, Instant.now().plusSeconds(600).getEpochSecond()));
@@ -137,7 +208,7 @@ final class PostgresHarness implements AutoCloseable {
 
     @Override public void close() {
         TestIsolation.revokePostgres();
-        String containerId = container.getContainerId();
+        String containerId = lastContainerId != null ? lastContainerId : container.getContainerId();
         try {
             container.stop();
             if (containerId != null) {

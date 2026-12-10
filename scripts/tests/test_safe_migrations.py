@@ -124,4 +124,47 @@ class RunnerValidationTest(unittest.TestCase):
         for setting in ['<baselineOnMigrate>false', '<cleanDisabled>true', '<validateOnMigrate>true', '/src/test/resources/db/smoke']:
             self.assertIn(setting,captured['pom'])
 
+    def test_rejects_wildcard_nonloopback_and_extra_bindings(self):
+        doc=self.authorization()
+        for bindings in [[dict(HostIp=ip,HostPort='49152')] for ip in ['0.0.0.0','::','192.0.2.1','127.0.0.2']]+[
+                [dict(HostIp='127.0.0.1',HostPort='49152'),dict(HostIp='0.0.0.0',HostPort='49152')],
+                [dict(HostIp='127.0.0.1',HostPort='49153')]]:
+            container=dict(Id=doc['containerId'],State=dict(Running=True),
+                           Config=dict(Image=runner.IMAGE,Labels={'com.eranitor.smoke':doc['token']}),
+                           NetworkSettings=dict(Ports={'5432/tcp':bindings}),Mounts=[])
+            with self.subTest(bindings=bindings), patch.object(runner.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout=json.dumps([container]))):
+                with self.assertRaises(runner.UnsafeConfiguration): runner.inspect_container(doc)
+
+    def test_expiration_during_identity_check_never_starts_maven(self):
+        clock=[1000]
+        doc=dict(self.authorization(),expiresAt=1010)
+        def delayed_inspect(document): clock[0]=1011
+        with patch.object(runner.time,'time',side_effect=lambda:clock[0]), patch.object(runner,'inspect_container',side_effect=delayed_inspect), patch.object(runner.subprocess,'run') as maven:
+            runner.validate_authorization(doc)
+            with self.assertRaises(runner.UnsafeConfiguration): runner.execute(doc,'validate')
+            maven.assert_not_called()
+
+    def test_rejected_configuration_never_starts_maven(self):
+        args=['safe-migrations.py','--authorization','/simulated','--authorize-disposable','--goal','validate']
+        for environment in [{'FLYWAY_URL':'simulated'},{'JAVA_TOOL_OPTIONS':'simulated'},{'SPRING_CONFIG_IMPORT':'simulated'}]:
+            with self.subTest(environment=environment), patch.object(runner.sys,'argv',args), patch.dict(runner.os.environ,environment,clear=True), patch.object(runner.subprocess,'run') as maven, redirect_stderr(io.StringIO()):
+                self.assertEqual(runner.main(),1)
+                maven.assert_not_called()
+
+    def test_rejects_extra_published_port_even_with_valid_postgresql_binding(self):
+        doc=self.authorization()
+        container=dict(Id=doc['containerId'],State=dict(Running=True),
+                       Config=dict(Image=runner.IMAGE,Labels={'com.eranitor.smoke':doc['token']}),
+                       NetworkSettings=dict(Ports={
+                           '5432/tcp':[dict(HostIp='127.0.0.1',HostPort='49152')],
+                           '9999/tcp':[dict(HostIp='0.0.0.0',HostPort='49153')]}),Mounts=[])
+        with patch.object(runner.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout=json.dumps([container]))):
+            with self.assertRaises(runner.UnsafeConfiguration): runner.inspect_container(doc)
+
+    def test_invalid_authorization_never_reaches_maven(self):
+        for change in [dict(user='postgres'),dict(password=''),dict(url='jdbc:postgresql://127.0.0.1:49152/other'),dict(token='bad')]:
+            with self.subTest(change=change), patch.object(runner.subprocess,'run') as maven:
+                with self.assertRaises(runner.UnsafeConfiguration): runner.execute(dict(self.authorization(),**change),'validate')
+                maven.assert_not_called()
+
 if __name__ == '__main__': unittest.main()
