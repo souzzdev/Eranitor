@@ -128,7 +128,10 @@ class BaselinePostgresIT {
             for(Class<?> type:new Class<?>[]{com.eranitor.tcc.entity.Usuario.class,com.eranitor.tcc.entity.Materia.class,
                     com.eranitor.tcc.entity.Topico.class,com.eranitor.tcc.entity.Tarefa.class,
                     com.eranitor.tcc.entity.TempoEstudo.class,com.eranitor.tcc.entity.Agenda.class,
-                    com.eranitor.tcc.entity.Desempenho.class,com.eranitor.tcc.entity.JwtIdentidadeEmail.class}) metadata.addAnnotatedClass(type);
+                    com.eranitor.tcc.entity.Desempenho.class,com.eranitor.tcc.entity.JwtIdentidadeEmail.class,
+                    com.eranitor.tcc.entity.Ciclo.class,com.eranitor.tcc.entity.CicloMateria.class,
+                    com.eranitor.tcc.entity.ExecucaoCiclo.class,com.eranitor.tcc.entity.ExecucaoMateria.class,
+                    com.eranitor.tcc.entity.SessaoCiclo.class}) metadata.addAnnotatedClass(type);
             try(var factory=metadata.buildMetadata().buildSessionFactory()) { assertTrue(factory.isOpen()); }
         } finally { StandardServiceRegistryBuilder.destroy(registry); }
     }
