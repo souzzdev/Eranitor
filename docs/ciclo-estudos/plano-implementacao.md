@@ -422,3 +422,60 @@ Keep-awake: inibidor temporário systemd-inhibit em modo block para sleep:idle, 
 Resultado final F-04: `JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -q -Ppg-it clean verify` aprovado com **296 Surefire + 66 Failsafe PostgreSQL 17**, zero falhas, erros ou skips. Os seis testes PostgreSQL adicionais incluem subcenários de arquivo/substituição/recriação tanto no POST quanto no PUT. A falha intermediária do teste de commit ocorreu porque a fixture tentava inserir diretamente uma execução terminal, rejeitada corretamente pela guarda imediata: foi corrigida para interromper a execução selada e inserir uma nova execução aberta não selada, rejeitada pela constraint diferida após construir o resultado. A asserção confirma que a construção ocorreu e que nenhum ciclo da tentativa permaneceu após rollback. O teste novo de retries confirmou três transações distintas para cada SQLSTATE, preservando o teste anterior.
 
 Revisão própria de publicação: somente os nove arquivos de REST/serviços/mapper/testes/documentação desta remediação; sem alterações em migrations, frontend, autenticação, filtro de idempotência ou algoritmo. SQL parametrizado e escopado; nenhum segredo ou log bruto versionado. `git diff --check` passou; JAR sem testinfra/Testcontainers/Flyway core; zero containers com label do harness após a execução. HEAD remoto confirmado igual à base esperada antes da publicação. F-04 **corrigida e testada**, aguardando validação independente do supervisor; P2.3 não declarada encerrada. F-03 permanece adiado, produção bloqueada e P2.4 não iniciada. Keep-awake confirmado periodicamente durante a execução e mantido até o encerramento.
+
+## P2.4 — validação final do backend (2026-12-16)
+
+Autorização FINAL_BACKEND_VALIDATION / BEGIN_FINAL_BACKEND_VALIDATION sobre `63b72fb3b47a1365d49d2832f51814071b2ef5ce`, branch feature/study-cycle. P2.3 **APPROVED**, F-04 RESOLVED; P2.2 APPROVED e P2.1 APPROVED_FOR_DEVELOPMENT preservados. F-01 RESOLVED, F-02 CLOSED e F-03 DEFERRED. Os estados pendentes anteriores ficam preservados como histórico, substituídos por esta decisão. P2.4 autoriza validação e publicação do backend, sem aprovação automática de produção, merge ou deploy.
+
+### Inventário implementado e integração frontend
+
+| Método | Rota do controller | Sucesso |
+|---|---|---|
+| POST | `/ciclos` | 201: ciclo e primeira execução |
+| GET | `/ciclos/atual` | 200: ciclo ativo; 204 sem corpo quando ausente |
+| PUT | `/ciclos/atual` | 200: configuração substituída e snapshot aberto preservado |
+| DELETE | `/ciclos/atual?descartarPendentes=true` | 204 após arquivamento; sem confirmação retorna 409 com pendentes |
+| POST | `/ciclos/sessoes/{sessaoId}/concluir` | 200: sessão, execução e sucessora quando existente |
+| GET | `/ciclos/historico` | 200: página de ciclos e configArquivada A-8 |
+| GET | `/ciclos/historico/{cicloId}/execucoes` | 200: página de resumos |
+| GET | `/ciclos/historico/execucoes/{execucaoId}` | 200: snapshot detalhado |
+
+Frontend deve seguir o [contrato](api-contract.md): Bearer JWT em todas as rotas, sem usuarioId; `/api` somente quando o proxy configurado o exigir; lista completa ordenada em POST/PUT, N e M entre 1 e 40, D/C entre 1 e 5, sem peso/ordem calculados no request. Tratar 204 sem parse de JSON; erros por code, errors e details do catálogo, incluindo MATERIA_REPETIDA/details.materiaId e EXECUCAO_EM_ANDAMENTO/details.sessoesPendentes. Recurso alheio é 404 uniforme. Paginação base zero, size padrão 10, máximo 50; não depender de ordenação estável entre requisições concorrentes de páginas distintas. Preservar nulls semânticos, timestamps Instant UTC e exibir metaSessoes sem realimentar o cálculo; JSON numérico preserva seis casas na transmissão. Configuração vigente e snapshot podem divergir legitimamente após PUT. Idempotência de conclusão é estrutural, sem chave obrigatória; repetição após arquivamento continua permitida para sessão já concluída. A resposta da mutação representa sua própria tentativa confirmada, podendo existir estado posterior no momento em que chega ao cliente (F-04). Nenhum código frontend foi alterado.
+
+### Evidência ponta a ponta e regressões
+
+`CicloRestPostgresIT` inicia a aplicação Spring real com servidor HTTP efêmero em loopback, filtros Security/JWT reais, repositories, serviços e entidades produtivas, runtime não proprietário e V1–V4 em PostgreSQL 17 descartável. Usa HTTP autenticado para registro/login, criação de matéria, criação e geração inicial, leitura atual, PUT com snapshot preservado, conclusão/sucessora/replay, arquivamento, histórico paginado, detalhe e exclusão da matéria após arquivo com snapshot preservado e materiaId nulo. Inclui usuarioId intruso ignorado, isolamento entre contas, 404, payload inválido, limite 41, duplicatas/details ratificados, 409 de exclusão/arquivo, precisão HTTP e nulls, OpenAPI e DDL runtime negado. Nenhum serviço mockado nesse E2E. A seleção inicial passou. O harness acrescenta apenas configuração **sintética específica do E2E**: search_path do papel descartável e UPDATE em usuario para fluxos legados reais; não altera V4 nem presume ACLs de produção.
+
+As seis regressões F-04 foram revisadas: transações reais com janela determinística entre commit e retorno da fachada; POST/PUT contra arquivo, substituição e recriação; conclusão da sucessora; erro de montagem com rollback; constraint diferida que falha após construir o resultado; retries 40001/40P01 com transações distintas. Preservados os testes F-01 de FOR SHARE em IDs crescentes, concorrência/selagem/imutabilidade/rollback, constraints diferidas, baseline/checksums e alocação racional exata (M-1/M-2/M-4/M-5, BigInteger e seis casas somente na persistência). Nenhuma regra matemática ou SQL de gerar() foi alterada.
+
+Comandos reproduzíveis (JDK21, Docker local autorizado; sem datasource externo):
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -q
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -q -Ppg-it clean verify
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -q -Ppg-it -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=CicloRestPostgresIT verify
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -q dependency:tree -Dscope=runtime
+```
+
+### Checklist acionável de adoção produtiva — não executado
+
+- [ ] Obter autorização específica e revisão independente para o destino, janela operacional, responsáveis e recuperação. Esta validação não autoriza conexão produtiva.
+- [ ] Adquirir backup autorizado e ensaiar restauração com dados reais em ambiente isolado aprovado, incluindo roles globais/owners/ACLs. O ensaio sintético anterior no mesmo cluster não substitui recuperação operacional entre clusters.
+- [ ] Comparar o catálogo real autorizado com a estrutura V1 autoritativa antes de qualquer baseline; rejeitar divergências, dependências externas e schema incorreto. Não marcar versão para contornar diferenças.
+- [ ] Definir explicitamente schema (`ciclo_schema`), tabela de histórico Flyway e papéis migrador/runtime/públicos. Usar runner externo aprovado, conexão direta e credenciais efêmeras fora dos arquivos. Configurar os parâmetros de sessão exigidos por V4 (`eranitor.runtime_role`, `eranitor.public_roles`) com papéis efetivamente auditados.
+- [ ] Em destino vazio aprovado aplicar V1–V4; em destino existente comprovadamente equivalente, executar baseline **explícito na versão 1** e depois V2–V4. Manter baselineOnMigrate=false, cleanDisabled=true, validateOnMigrate=true; conferir versões/checksums e validate ao final. Nada disso roda automaticamente no boot.
+- [ ] Auditar grants por tabela/coluna/sequence, schema/database, default privileges, memberships, ownership e ausência de BYPASSRLS/superuser/DDL no runtime. Confirmar privilégios legados necessários para autenticação/CRUD e UPDATE de coluna em materia para FOR SHARE; não copiar cegamente grants sintéticos dos testes.
+- [ ] Configurar seleção de schema e Hibernate validate no runtime (`JPA_DDL_AUTO=validate` conforme configuração existente), sem update/create-drop. Conferir todas as treze entidades. Não adicionar Flyway/Testcontainers ao classpath produtivo.
+- [ ] Configurar segredo JWT, CORS, perfis, documentação e observabilidade no ambiente autorizado; nunca versionar credenciais. Confirmar que Swagger continua desligado/negado em produção por padrão.
+- [ ] Executar smoke funcional e isolamento com contas controladas no destino somente após autorização, verificar locks, retries e erros sem dados sensíveis; conferir dependências e JAR publicados contra o commit aprovado.
+- [ ] Aprovar estratégia de recuperação/compatibilidade antes da janela, monitorar após a adoção e só então registrar aceite operacional independente. Nenhum merge/deploy é autorizado por este checklist.
+
+Limitações: F-03 (agregação histórica em gerar()) permanece adiada; locks podem gerar contenção legítima e deadlocks com SQL externo em ordem diferente; retry limitado não promete sucesso indefinido. Política de expurgo/anonimização de conta com ciclos continua pendente; FK de retenção impede exclusão não aprovada. Sem cronômetro, frontend, reativação ou novos endpoints. Checks sintéticos não atestam permissões, backup ou equivalência do destino produtivo. Resultado final da validação será registrado abaixo; encerramento P2.4 exige revisão independente.
+
+Resultado P2.4: build limpo JDK21 `-Ppg-it clean verify` aprovado, **296 Surefire + 67 Failsafe PostgreSQL 17**, zero falhas, erros ou skips. Os **18 testes Python** passaram diretamente e pelo teste Java de infraestrutura existente; não foram somados novamente. O E2E HTTP é um dos 67 testes PostgreSQL. A aplicação real iniciou com Hibernate validate e runtime não proprietário; Flyway validate/checksums e quatro versões aplicadas foram confirmados no E2E, além das regressões próprias de baseline/persistência. Nenhuma falha funcional encontrada nesta fase. A primeira inspeção de dependências runtime falhou por cache Maven somente leitura no sandbox; repetida com autorização fora dele e aprovada, sem alteração de dependências.
+
+Inspeção runtime: ausência de Flyway, Testcontainers, JUnit e H2. JAR produtivo sem classes/fixtures/configs de teste e sem essas bibliotecas, contendo exatamente os quatro SQLs V1–V4. SHA-256 local de `tcc-0.0.1-SNAPSHOT.jar`: `044d02518d15ae5fe10d7e520c729ea2389965b6005bedf2fcadb8a50636790e` (artefato local inspecionado, não promessa de build bit a bit reproduzível). Auditoria de publicação restrita a testes/harness e documentação canônica; nenhum Java produtivo, migration, frontend ou regra ratificada foi alterado. Fixtures usam contas reservadas example.invalid e senha sintética; configuração operacional e logs brutos ficam fora dos arquivos publicados. Relatórios locais Surefire/Failsafe e logs privados `/tmp/p24-final.log` e `/tmp/p24-e2e-final.log` sustentam a execução; não são publicados nem contêm evidência de acesso produtivo.
+
+Backend implementado e validado para revisão final, **não adotado em produção**. P2.4 permanece pendente de aceite independente do supervisor. O checklist acima continua integralmente não executado; F-03 continua DEFERRED. Keep-awake temporário sleep:idle confirmado e monitorado a cada 300 segundos durante a tarefa; será liberado ao encerramento.
+
+Fechamento da evidência: seleção E2E final com loopback explícito aprovada (um teste, sem somar novamente); relatórios consolidados continuam 296/67, sem falhas, erros ou skips. `docker ps -aq --filter label=com.eranitor.smoke` retornou zero containers; checksum do JAR permaneceu igual após a seleção. `git diff --check` aprovado. HEAD remoto conferido contra a base esperada antes da publicação; push limitado a feature/study-cycle, sem force. Nenhuma conexão produtiva, merge ou deploy executado.

@@ -205,6 +205,14 @@ final class PostgresHarness implements AutoCloseable {
         }
     }
 
+    /** Synthetic legacy privileges and schema selection for the full REST application only. */
+    void prepareRestRuntime() throws SQLException {
+        try (var connection=DriverManager.getConnection(url(),container.getUsername(),container.getPassword());var sql=connection.createStatement()) {
+            sql.execute("ALTER ROLE smoke_runtime IN DATABASE eranitor_smoke SET search_path=smoke");
+            sql.execute("GRANT UPDATE ON smoke.usuario TO smoke_runtime");
+        }
+    }
+
     /** Controlled ownership probe on this disposable container only; always restored by the caller. */
     void runtimeOwnsSchemaForProbe(boolean runtimeOwner) throws SQLException {
         try (var connection = DriverManager.getConnection(url(), container.getUsername(), container.getPassword());

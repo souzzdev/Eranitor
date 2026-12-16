@@ -4,9 +4,9 @@
 
 **Data:** 2026-12-02
 
-**Status:** especificação documental com M-1, M-2, M-4, M-5/A-6 e B-07 ratificadas pela diretiva humana P2.0 em 2026-12-08. Implementação e validação de runtime não realizadas.
+**Status:** especificação documental com M-1, M-2, M-4, M-5/A-6 e B-07 ratificadas pela diretiva humana P2.0 em 2026-12-08. Implementação backend P2.1–P2.3 registrada no [plano](plano-implementacao.md); P2.3 aprovada pelo supervisor e validação final P2.4 executada com evidências no plano, aguardando revisão independente. As descrições históricas de proposta abaixo preservam a proveniência; produção continua bloqueada.
 
-M-1, M-2, M-4, M-5/A-6 e B-07 são regras ratificadas para implementação futura; a ratificação não autoriza implementar nem executar migrations.
+M-1, M-2, M-4, M-5/A-6 e B-07 são regras ratificadas para implementação futura; a ratificação P2.0 isoladamente não autorizava implementar nem executar migrations; as autorizações posteriores de P2.1–P2.4 e seus limites estão registradas no plano.
 
 **Proveniência:** [registro de decisões](historico/DECISOES_E_HISTORICO.md), [encerramento 0.6](historico/ERANITOR_FASE_0.6_ENCERRAMENTO.md), [errata 0.6.2](historico/ERANITOR_FASE_0.6.2_REVISAO_CORRETIVA.md) e [evidência de baseline 0.7](historico/ERANITOR_FASE_0.7_ETAPA_1_RELATORIO_VALIDACAO.md). As ratificações P2.0 estão registradas no histórico; outras pendências não são aprovadas por extensão.
 

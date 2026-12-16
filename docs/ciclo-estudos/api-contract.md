@@ -2,7 +2,7 @@
 ## Contrato da API REST
 
 **Data:** 2026-12-02
-**Status:** contrato ratificado em P2.0; implementação REST P2.3 em validação. Evidências e limites no [plano de implementação](plano-implementacao.md). Ratificação específica de MATERIA_REPETIDA em 2026-12-16 registrada no histórico.
+**Status:** contrato ratificado em P2.0; implementação REST P2.3 aprovada pelo supervisor; validação final P2.4 com E2E HTTP real e regressão registrada no plano. Evidências e limites no [plano de implementação](plano-implementacao.md). Ratificação específica de MATERIA_REPETIDA em 2026-12-16 registrada no histórico.
 
 **Documento irmão:** [modelagem](modelagem.md), com as constraints e os fluxos transacionais.
 

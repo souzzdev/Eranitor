@@ -50,3 +50,7 @@ A diretiva humana posterior `DOCUMENTATION_FINALIZATION / P2.0` autorizou commit
 ## P2.3 — ratificação de duplicatas (2026-12-16)
 
 Diretiva humana CONTRACT_RATIFICATION_AND_RESUME: §7.2 prevalece para IDs duplicados: HTTP 400, code MATERIA_REPETIDA, details.materiaId com o ID duplicado. §5.1 reconciliado; ConfiguracaoCiclo preservado. P2.2 APPROVED, F-01 RESOLVED, F-02 CLOSED, F-03 DEFERRED. P2.3 autorizada integralmente; produção BLOCKED, sem avanço automático à P2.4.
+
+## P2.4 — autorização de validação final (2026-12-16)
+
+Diretiva FINAL_BACKEND_VALIDATION: P2.3 APPROVED e F-04 RESOLVED sobre `63b72fb3b47a1365d49d2832f51814071b2ef5ce`; P2.2 APPROVED, P2.1 APPROVED_FOR_DEVELOPMENT, F-01 RESOLVED e F-02 CLOSED preservados. F-03 continua DEFERRED. Autorizadas validação E2E real e publicação da evidência/documentação; não há aprovação de adoção produtiva, merge ou deploy. O [plano existente](../plano-implementacao.md) contém inventário, evidências e checklist operacional não executado.
