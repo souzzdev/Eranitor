@@ -2,6 +2,8 @@
 
 ## Estado e limites
 
+**Estado atual (2026-12-16): P2 COMPLETED por decisão final do supervisor**, P2.4 APPROVED sobre `fd1b91ebb2e7682f547f7cffe39de032c03d757b`. Adoção produtiva **BLOCKED**. O [encerramento abaixo](#encerramento-final-p2--aprovação-do-supervisor-2026-12-16) substitui os estados pendentes das seções históricas; não elimina sua proveniência nem autoriza P3.
+
 Preparação documental P2.0 em 2026-12-08, sobre `docs/study-cycle-p1.1`, HEAD `2809a7ad5ebeb42ee51d5888605feafe94332b7b`; árvore inicialmente limpa. Ratificações registradas no [histórico](historico/DECISOES_E_HISTORICO.md#p20--ratificação-humana-e-preparação-2026-12-08). Este plano é uma proposta de engenharia para as fases seguintes, não autorização de execução. P2.0 foi aprovada pelo supervisor na diretiva P2.1.1; este parágrafo registra a preparação original, sem implementação de negócio. O estado posterior da infraestrutura está em P2.1.2 abaixo.
 
 Escopo inicial autorizado: documentação e inspeção local. A diretiva posterior `DOCUMENTATION_FINALIZATION / P2.0` autoriza commit e push exclusivamente dos quatro documentos indicados, para revisão independente. Permanecem vedados Java, migrations executáveis, instalação, configuração de sistema, conexões de produção, frontend, merge e deploy. Cada fase exige autorização explícita e revisão independente antes de conclusão. Regras: [modelagem](modelagem.md), [contrato](api-contract.md); não se aprovam outras decisões de produto.
@@ -479,3 +481,13 @@ Inspeção runtime: ausência de Flyway, Testcontainers, JUnit e H2. JAR produti
 Backend implementado e validado para revisão final, **não adotado em produção**. P2.4 permanece pendente de aceite independente do supervisor. O checklist acima continua integralmente não executado; F-03 continua DEFERRED. Keep-awake temporário sleep:idle confirmado e monitorado a cada 300 segundos durante a tarefa; será liberado ao encerramento.
 
 Fechamento da evidência: seleção E2E final com loopback explícito aprovada (um teste, sem somar novamente); relatórios consolidados continuam 296/67, sem falhas, erros ou skips. `docker ps -aq --filter label=com.eranitor.smoke` retornou zero containers; checksum do JAR permaneceu igual após a seleção. `git diff --check` aprovado. HEAD remoto conferido contra a base esperada antes da publicação; push limitado a feature/study-cycle, sem force. Nenhuma conexão produtiva, merge ou deploy executado.
+
+## Encerramento final P2 — aprovação do supervisor (2026-12-16)
+
+Fonte: diretiva humana FINAL_PHASE_CLOSURE / CLOSE_P2, branch `feature/study-cycle`, HEAD esperado e evidência final [fd1b91ebb2e7682f547f7cffe39de032c03d757b](https://github.com/souzzdev/Eranitor/commit/fd1b91ebb2e7682f547f7cffe39de032c03d757b). O supervisor aprovou P2.4 e declarou **P2 COMPLETED**. Esta é aprovação independente recebida, distinta das revisões próprias anteriores. P2.1 permanece APPROVED_FOR_DEVELOPMENT; P2.2, P2.3 e P2.4 APPROVED. F-01 RESOLVED, F-02 CLOSED, F-03 DEFERRED e F-04 RESOLVED.
+
+Evidência final preservada, sem nova execução nesta publicação documental: **296 testes Surefire, 67 PostgreSQL Failsafe e 18 testes Python**, zero falhas, erros ou skips. Os 18 Python também são exercitados pela infraestrutura Java e **não são somados novamente**; seleções repetidas tampouco aumentam os totais. Backend entregue com **oito endpoints REST** e **quatro migrations V1–V4**, conforme inventário, comandos e validações P2.4 acima.
+
+Os registros anteriores de aprovação pendente, bloqueio de fases e propostas documentam o estado na ocasião e não representam o estado atual. A aprovação final encerra a P2, mas **não** aprova adoção produtiva: o checklist operacional P2.4 continua integralmente não executado, incluindo autorização específica, backup/restauração real, equivalência antes de baseline e conferência efetiva de ACLs/configuração runtime. Permanecem as limitações documentadas de contenção/retries, política pendente de expurgo de conta e F-03 adiado. Não há avanço automático à P3, conexão produtiva, alteração de frontend, merge ou deploy.
+
+Escopo desta publicação: somente este plano e o registro existente de decisões; nenhuma implementação, migration ou teste alterado. Testes não reexecutados por se tratar de encerramento documental autorizado. `git diff --check` exigido antes do commit; publicação restrita à branch feature/study-cycle. Inibição temporária sleep:idle mantida e monitorada a cada 300 segundos durante a tarefa, sem alterar política permanente ou bloqueio de tela, com liberação ao término.

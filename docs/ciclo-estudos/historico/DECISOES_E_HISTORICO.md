@@ -1,5 +1,7 @@
 # ERANITOR — Registro das decisões do Ciclo de Estudos
 
+**Estado atual (2026-12-16): P2 COMPLETED; P2.4 APPROVED pelo supervisor. Produção BLOCKED.** As seções anteriores ao encerramento final preservam o estado histórico, substituído pela decisão final abaixo. P3 não autorizada.
+
 Extrato de `DECISOES_E_HISTORICO.md`, §3.1–3.1.1, linhas 38–62, de 29/11/2026. Identidade operacional resumida. Consulte o [encerramento 0.6](ERANITOR_FASE_0.6_ENCERRAMENTO.md) para a proveniência e a [errata 0.6.2](ERANITOR_FASE_0.6.2_REVISAO_CORRETIVA.md) para o estado das propostas antigas.
 
 | ID | Decisão | Status |
@@ -54,3 +56,11 @@ Diretiva humana CONTRACT_RATIFICATION_AND_RESUME: §7.2 prevalece para IDs dupli
 ## P2.4 — autorização de validação final (2026-12-16)
 
 Diretiva FINAL_BACKEND_VALIDATION: P2.3 APPROVED e F-04 RESOLVED sobre `63b72fb3b47a1365d49d2832f51814071b2ef5ce`; P2.2 APPROVED, P2.1 APPROVED_FOR_DEVELOPMENT, F-01 RESOLVED e F-02 CLOSED preservados. F-03 continua DEFERRED. Autorizadas validação E2E real e publicação da evidência/documentação; não há aprovação de adoção produtiva, merge ou deploy. O [plano existente](../plano-implementacao.md) contém inventário, evidências e checklist operacional não executado.
+
+## P2 — encerramento final aprovado (2026-12-16)
+
+Diretiva humana FINAL_PHASE_CLOSURE / CLOSE_P2 sobre [fd1b91ebb2e7682f547f7cffe39de032c03d757b](https://github.com/souzzdev/Eranitor/commit/fd1b91ebb2e7682f547f7cffe39de032c03d757b), branch feature/study-cycle. Decisão independente final: **P2 COMPLETED**; P2.1 APPROVED_FOR_DEVELOPMENT; P2.2 APPROVED; P2.3 APPROVED; P2.4 APPROVED. Achados: F-01 RESOLVED, F-02 CLOSED, F-03 DEFERRED, F-04 RESOLVED. Os estados pendentes anteriores são preservados como proveniência e substituídos por esta aprovação.
+
+Evidência final aceita: **296 Surefire + 67 PostgreSQL Failsafe**, zero falhas, erros ou skips; **18 Python aprovados sem dupla contagem** dos testes executados pela infraestrutura Java. Oito endpoints REST e quatro migrations V1–V4. Não houve nova execução de testes neste encerramento exclusivamente documental. O [plano de implementação](../plano-implementacao.md) preserva o inventário, comandos, evidências, requisitos de integração, limitações e checklist operacional.
+
+**Adoção produtiva BLOCKED**: nenhum gate operacional é aberto pelo encerramento da P2. Autorização específica, backup/restore real, equivalência de catálogo/baseline e ACLs/configuração do destino continuam pendentes; checklist não executado. F-03 permanece adiado e a política de expurgo/anonimização de conta continua pendente. Sem autorização automática de P3, produção, frontend, main, merge ou deploy.
