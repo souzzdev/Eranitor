@@ -251,6 +251,10 @@ Implementação proposta: `@Query(nativeQuery = true)` com CTEs e `json_agg`, ou
 }
 ```
 
+### 4.1.1 Resultado da operação e commit (F-04)
+
+POST e PUT constroem o resultado da própria mutação dentro da tentativa transacional, sob os locks existentes. Uma alteração posterior não substitui essa resposta pelo estado de outro ciclo ou de outra configuração. A conclusão de sessão constrói sessão, resumo da execução e sucessora na mesma tentativa, com as duas execuções lidas em uma instrução SQL. O resultado só é devolvido depois do commit bem-sucedido; falhas de commit descartam o resultado construído, e retries repetem toda a unidade. Isso preserva as regras dos §§5.1, 5.3 e 5.5; não promete que o estado continue inalterado após o commit.
+
 ### 4.2 Regras de leitura
 
 1. `materias` (topo) vem de `ciclo_materia`: é a **configuração vigente**, usada pela tela de edição.

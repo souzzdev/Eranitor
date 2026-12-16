@@ -27,16 +27,19 @@ public class CicloController {
     public CicloController(CicloService service,CicloConsultaService reads,CicloRestMapper mapper) { this.service=service;this.reads=reads;this.mapper=mapper; }
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
     @PostMapping @Operation(summary="Criar ciclo e primeira execução")
-    public ResponseEntity<CicloAtualResponseDTO> criar(@Valid @RequestBody ConfiguracaoCicloRequestDTO request) { service.criar(mapper.config(request));return ResponseEntity.status(201).body(mapper.atual(reads.atual().orElseThrow())); }
+    public ResponseEntity<CicloAtualResponseDTO> criar(@Valid @RequestBody ConfiguracaoCicloRequestDTO request) { return ResponseEntity.status(201).body(service.criarComResposta(mapper.config(request),()->mapper.atual(reads.atual().orElseThrow()))); }
     @GetMapping("/atual") @Operation(summary="Consultar ciclo ativo")
     public ResponseEntity<CicloAtualResponseDTO> atual() { return reads.atual().map(mapper::atual).map(ResponseEntity::ok).orElseGet(()->ResponseEntity.noContent().build()); }
     @PutMapping("/atual") @Operation(summary="Substituir configuração completa")
-    public CicloAtualResponseDTO substituir(@Valid @RequestBody ConfiguracaoCicloRequestDTO request) { service.substituir(mapper.config(request));return mapper.atual(reads.atual().orElseThrow()); }
+    public CicloAtualResponseDTO substituir(@Valid @RequestBody ConfiguracaoCicloRequestDTO request) { return service.substituirComResposta(mapper.config(request),()->mapper.atual(reads.atual().orElseThrow())); }
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="204",description="Ciclo arquivado, sem corpo")
     @DeleteMapping("/atual") @Operation(summary="Arquivar ciclo")
     public ResponseEntity<Void> arquivar(@RequestParam(defaultValue="false") boolean descartarPendentes) { service.arquivar(descartarPendentes);return ResponseEntity.noContent().build(); }
     @PostMapping("/sessoes/{sessaoId}/concluir") @Operation(summary="Concluir sessão com replay estrutural")
-    public ConclusaoSessaoResponseDTO concluir(@PathVariable long sessaoId) { var done=service.concluir(sessaoId);var e=mapper.detalhe(reads.execucao(done.execucaoId()));return new ConclusaoSessaoResponseDTO(e.sessoes().stream().filter(s->s.sessaoId()==sessaoId).findFirst().orElseThrow(),mapper.resumo(e),done.proximaExecucao()==null?null:mapper.resumo(mapper.detalhe(reads.execucao(done.proximaExecucao())))); }
+    public ConclusaoSessaoResponseDTO concluir(@PathVariable long sessaoId) {
+        return service.concluirComResposta(sessaoId,done->mapper.conclusao(reads.conclusao(done.execucaoId(),done.proximaExecucao()),sessaoId));
+    }
+
     @GetMapping("/historico") @Operation(summary="Listar histórico e configuração arquivada")
     public PaginaResponseDTO<ResumoCicloResponseDTO> historico(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="10") int size) { return mapper.historico(reads.historico(page,size),page,size); }
     @GetMapping("/historico/{cicloId}/execucoes") @Operation(summary="Listar execuções do ciclo")

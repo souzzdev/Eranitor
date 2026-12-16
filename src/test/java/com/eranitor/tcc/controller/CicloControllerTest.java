@@ -35,7 +35,7 @@ class CicloControllerTest {
     }
     @Test void businessCataloguePassesStatusCodeAndDetails() throws Exception {
         for(var ex:new CicloException[]{new CicloException("CICLO_JA_ATIVO",409,java.util.Map.of("cicloId",3)),new CicloException("MATERIA_NAO_ENCONTRADA",404,java.util.Map.of("materiaId",4)),new CicloException("CONFLITO_CONCORRENCIA",409)}) {
-            doThrow(ex).when(service).criar(any());
+            doThrow(ex).when(service).criarComResposta(any(),any());
             mvc.perform(post("/ciclos").contentType(MediaType.APPLICATION_JSON).content("{\"disponibilidadeHoras\":1,\"materias\":[{\"materiaId\":4,\"dificuldade\":1,\"conteudo\":1}]}"))
                 .andExpect(status().is(ex.status())).andExpect(jsonPath("$.code").value(ex.code()));
         }

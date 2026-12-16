@@ -17,6 +17,17 @@ public class CicloTransacionalService {
     private final AlocadorCiclo engine=new AlocadorCiclo();
     public CicloTransacionalService(JdbcTemplate sql) { this.sql=sql; }
     public record Conclusao(long sessaoId,Instant concluidaEm,long execucaoId,String status,Long proximaExecucao) {}
+    // Build the immutable operation result while the root lock is still held.
+    // The Spring proxy commits (including deferred constraints) before exposing it.
+    public <T> T criarComResposta(long uid, ConfiguracaoCiclo config, java.util.function.Supplier<T> response) {
+        criar(uid,config); return response.get();
+    }
+    public <T> T substituirComResposta(long uid, ConfiguracaoCiclo config, java.util.function.Supplier<T> response) {
+        substituir(uid,config); return response.get();
+    }
+    public <T> T concluirComResposta(long uid, long sessao, java.util.function.Function<Conclusao,T> response) {
+        return response.apply(concluir(uid,sessao));
+    }
     private Map<String,Object> one(String query,String error,Object... args) {
         var rows=sql.queryForList(query,args); if(rows.isEmpty()) throw new CicloException(error,404); return rows.getFirst();
     }

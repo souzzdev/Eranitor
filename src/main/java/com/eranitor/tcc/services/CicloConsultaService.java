@@ -31,6 +31,13 @@ public class CicloConsultaService {
         var rows=sql.queryForList("select detail::text from ("+DETAIL+" join ciclo c on c.id_ciclo=e.ciclo_id where e.id_execucao=? and c.usuario_id=?) q(detail)",String.class,id,ownership.idUsuarioAutenticado());
         if(rows.isEmpty()) throw new CicloException("EXECUCAO_NAO_ENCONTRADA",404); return rows.getFirst();
     }
+    /** Both execution snapshots use one statement, including nullable subject references. */
+    public String conclusao(long execution,Long next) {
+        long uid=ownership.idUsuarioAutenticado();
+        return sql.queryForObject("select jsonb_build_object('execucao',("+DETAIL+
+            " join ciclo c on c.id_ciclo=e.ciclo_id where e.id_execucao=? and c.usuario_id=?),'proximaExecucao',("+DETAIL+
+            " join ciclo c on c.id_ciclo=e.ciclo_id where e.id_execucao=? and c.usuario_id=?))::text",String.class,execution,uid,next,uid);
+    }
     private void pagina(int page,int size) { if(page<0 || size<1 || size>50) throw new CicloException("PAGINA_INVALIDA",400,Map.of("page",page,"size",size)); }
     public String historico(int page,int size) {
         pagina(page,size);

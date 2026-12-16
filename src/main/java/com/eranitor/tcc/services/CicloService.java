@@ -16,6 +16,9 @@ public class CicloService {
     public long criar(ConfiguracaoCiclo config) { long uid=ownership.idUsuarioAutenticado();return tentar(()->transactions.criar(uid,config)); }
     public long substituir(ConfiguracaoCiclo config) { long uid=ownership.idUsuarioAutenticado();return tentar(()->transactions.substituir(uid,config)); }
     public CicloTransacionalService.Conclusao concluir(long sessao) { long uid=ownership.idUsuarioAutenticado();return tentar(()->transactions.concluir(uid,sessao)); }
+    public <T> T criarComResposta(ConfiguracaoCiclo config, Supplier<T> response) { long uid=ownership.idUsuarioAutenticado();return tentar(()->transactions.criarComResposta(uid,config,response)); }
+    public <T> T substituirComResposta(ConfiguracaoCiclo config, Supplier<T> response) { long uid=ownership.idUsuarioAutenticado();return tentar(()->transactions.substituirComResposta(uid,config,response)); }
+    public <T> T concluirComResposta(long sessao, java.util.function.Function<CicloTransacionalService.Conclusao,T> response) { long uid=ownership.idUsuarioAutenticado();return tentar(()->transactions.concluirComResposta(uid,sessao,response)); }
     public void arquivar(boolean descartar) { long uid=ownership.idUsuarioAutenticado();tentar(()->{transactions.arquivar(uid,descartar);return null;}); }
     private static String constraint(SQLException sql) {
         // PostgreSQL's structured diagnostics without a compile-time driver dependency.

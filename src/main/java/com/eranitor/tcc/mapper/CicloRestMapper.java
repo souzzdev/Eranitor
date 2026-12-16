@@ -33,6 +33,11 @@ public class CicloRestMapper {
         return new DetalheExecucaoResponseDTO(id(e,"id_execucao"),id(e,"ciclo_id"),num(e,"numero"),e.path("status").asText(),time(e,"iniciada_em"),time(e,"encerrada_em"),num(e,"disponibilidade_horas"),num(e,"versao_config"),time(e,"epoca_inicio_em"),materias,sessoes);
     }
     public ResumoExecucaoResponseDTO resumo(DetalheExecucaoResponseDTO e) { return new ResumoExecucaoResponseDTO(e.execucaoId(),e.numero(),e.status(),e.iniciadaEm(),e.encerradaEm(),e.disponibilidadeHoras(),e.sessoes().size(),(int)e.sessoes().stream().filter(SessaoResponseDTO::concluida).count()); }
+    public ConclusaoSessaoResponseDTO conclusao(String raw,long session) {
+        var n=parse(raw);var e=detalhe(n.path("execucao"));
+        return new ConclusaoSessaoResponseDTO(e.sessoes().stream().filter(s->s.sessaoId()==session).findFirst().orElseThrow(),resumo(e),
+            n.path("proximaExecucao").isNull()?null:resumo(detalhe(n.path("proximaExecucao"))));
+    }
     public CicloAtualResponseDTO atual(String raw) {
         var n=parse(raw);var c=n.path("ciclo");var ms=new ArrayList<MateriaConfiguracaoResponseDTO>();
         for(var m:n.path("materias"))ms.add(materia(m.path("vinculo"),m.path("nome").asText()));

@@ -96,6 +96,84 @@ class CicloDomainPostgresIT {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/ciclos/historico"))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.content[0].configArquivada.disponibilidadeHoras").value(2));
     }
+    @Test void responseMustSurviveConcurrentArchiveAfterCreateCommit() throws Exception {
+        for(String action:List.of("archive","replace","recreate")) {
+            var ids=owner(1);login(ids[0]);
+            var observed=org.mockito.Mockito.spy(service);
+            org.mockito.Mockito.doAnswer(call->{
+                Object result=call.callRealMethod();
+                try(var executor=Executors.newSingleThreadExecutor()) {
+                    executor.submit(()->{
+                        var config=new ConfiguracaoCiclo(3,List.of(new ConfiguracaoCiclo.Item(ids[1],1,1)));
+                        if(action.equals("replace"))tx.substituir(ids[0],config);
+                        else {tx.arquivar(ids[0],true);if(action.equals("recreate"))tx.criar(ids[0],config);}
+                    }).get(10,TimeUnit.SECONDS);
+                }
+                return result;
+            }).when(observed).criarComResposta(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+            var mapper=new com.eranitor.tcc.mapper.CicloRestMapper(tools.jackson.databind.json.JsonMapper.builder().build());
+            var controller=new com.eranitor.tcc.controller.CicloController(observed,reads,mapper);
+            var request=new com.eranitor.tcc.dto.ciclo.ConfiguracaoCicloRequestDTO(1,List.of(new com.eranitor.tcc.dto.ciclo.MateriaConfiguracaoRequestDTO(ids[1],1,1)));
+            var response=controller.criar(request);
+            assertEquals(201,response.getStatusCode().value());assertTrue(response.getBody().ativo());
+            assertEquals(1,response.getBody().disponibilidadeHoras());
+        }
+    }
+    @Test void replacementResponseSurvivesArchiveReplacementAndRecreation() throws Exception {
+        for(String action:List.of("archive","replace","recreate")) {
+            var ids=owner(1);login(ids[0]);
+            var initial=new ConfiguracaoCiclo(1,List.of(new ConfiguracaoCiclo.Item(ids[1],1,1)));
+            long original=service.criar(initial);
+            var observed=org.mockito.Mockito.spy(service);
+            org.mockito.Mockito.doAnswer(call->{
+                Object result=call.callRealMethod();
+                try(var executor=Executors.newSingleThreadExecutor()) {
+                    executor.submit(()->{
+                        if(action.equals("replace")) tx.substituir(ids[0],new ConfiguracaoCiclo(3,initial.materias()));
+                        else { tx.arquivar(ids[0],true);if(action.equals("recreate"))tx.criar(ids[0],new ConfiguracaoCiclo(4,initial.materias())); }
+                    }).get(10,TimeUnit.SECONDS);
+                }
+                return result;
+            }).when(observed).substituirComResposta(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+            var mapper=new com.eranitor.tcc.mapper.CicloRestMapper(tools.jackson.databind.json.JsonMapper.builder().build());
+            var controller=new com.eranitor.tcc.controller.CicloController(observed,reads,mapper);
+            var response=controller.substituir(new com.eranitor.tcc.dto.ciclo.ConfiguracaoCicloRequestDTO(2,List.of(new com.eranitor.tcc.dto.ciclo.MateriaConfiguracaoRequestDTO(ids[1],1,1))));
+            assertEquals(original,response.cicloId());assertEquals(2,response.disponibilidadeHoras());
+            assertEquals(1,response.execucaoAtual().disponibilidadeHoras());
+        }
+    }
+    @Test void completionResponsePrecedesConcurrentSuccessorCompletion() throws Exception {
+        var ids=owner(1);login(ids[0]);
+        long cycle=service.criar(new ConfiguracaoCiclo(1,List.of(new ConfiguracaoCiclo.Item(ids[1],1,1))));
+        long session=sql.queryForObject("select s.id_sessao from sessao_ciclo s join execucao_ciclo e on e.id_execucao=s.execucao_id where e.ciclo_id=?",Long.class,cycle);
+        var observed=org.mockito.Mockito.spy(service);
+        org.mockito.Mockito.doAnswer(call->{
+            Object result=call.callRealMethod();
+            long next=sql.queryForObject("select s.id_sessao from sessao_ciclo s join execucao_ciclo e on e.id_execucao=s.execucao_id where e.ciclo_id=? and e.numero=2",Long.class,cycle);
+            try(var executor=Executors.newSingleThreadExecutor()) {executor.submit(()->tx.concluir(ids[0],next)).get(10,TimeUnit.SECONDS);}
+            return result;
+        }).when(observed).concluirComResposta(org.mockito.ArgumentMatchers.eq(session),org.mockito.ArgumentMatchers.any());
+        var mapper=new com.eranitor.tcc.mapper.CicloRestMapper(tools.jackson.databind.json.JsonMapper.builder().build());
+        var result=new com.eranitor.tcc.controller.CicloController(observed,reads,mapper).concluir(session);
+        assertEquals("CONCLUIDA",result.execucao().status());
+        assertEquals("EM_ANDAMENTO",result.proximaExecucao().status());
+        assertEquals(0,result.proximaExecucao().sessoesConcluidas());
+    }
+    @Test void responseConstructionFailureRollsBackMutation() throws Exception {
+        var ids=owner(1);login(ids[0]);
+        assertThrows(IllegalStateException.class,()->service.criarComResposta(new ConfiguracaoCiclo(1,List.of(new ConfiguracaoCiclo.Item(ids[1],1,1))),()->{throw new IllegalStateException("synthetic response failure");}));
+        assertEquals(0,sql.queryForObject("select count(*) from ciclo where usuario_id=?",Integer.class,ids[0]));
+    }
+    @Test void deferredCommitFailureCannotReturnConstructedResponse() throws Exception {
+        var ids=owner(1);login(ids[0]);var built=new java.util.concurrent.atomic.AtomicBoolean();
+        assertThrows(RuntimeException.class,()->service.criarComResposta(config(1,ids[1]),()->{
+            sql.update("update execucao_ciclo set status='INTERROMPIDA',encerrada_em=clock_timestamp() where ciclo_id in (select id_ciclo from ciclo where usuario_id=? and ativo)",ids[0]);
+            sql.update("insert into execucao_ciclo(ciclo_id,numero,versao_config,epoca_inicio_em,disponibilidade_horas) select id_ciclo,999,versao_config,epoca_inicio_em,1 from ciclo where usuario_id=? and ativo",ids[0]);
+            built.set(true);return "must not escape commit";
+        }));
+        assertTrue(built.get(),"failure must occur after response construction");
+        assertEquals(0,sql.queryForObject("select count(*) from ciclo where usuario_id=?",Integer.class,ids[0]));
+    }
     @AfterAll static void stop() { try {if(context!=null)context.close();} finally {if(db!=null)db.close();} }
     @AfterEach void clearIdentity() { SecurityContextHolder.clearContext(); }
     static void login(long uid) {
@@ -252,6 +330,21 @@ class CicloDomainPostgresIT {
                 local.registerBean(DataSource.class,()->context.getBean(DataSource.class));
                 local.refresh();
                 assertNotNull(local.getBean(CicloService.class).concluir(session(ciclo,0)).proximaExecucao());
+            }
+            assertEquals(3,target.transactions.size());assertEquals(3,new HashSet<>(target.transactions).size());
+            assertEquals(2,value("select count(*) from execucao_ciclo where ciclo_id=?",ciclo));
+        }
+    }
+    @Test void responsePathRetriesWholeUnitAfterRollback() throws Exception {
+        for(var state:List.of("40001","40P01")) {
+            var a=owner(1);long ciclo=tx.criar(a[0],config(1,a[1]));login(a[0]);
+            var target=new FalhaTransitoria(sql,state);
+            try(var local=new AnnotationConfigApplicationContext()) {
+                local.register(Transactions.class,OwnershipService.class,CicloService.class);
+                local.registerBean(CicloTransacionalService.class,()->target);
+                local.registerBean(DataSource.class,()->context.getBean(DataSource.class));
+                local.refresh();
+                assertNotNull(local.getBean(CicloService.class).concluirComResposta(session(ciclo,0),result->result).proximaExecucao());
             }
             assertEquals(3,target.transactions.size());assertEquals(3,new HashSet<>(target.transactions).size());
             assertEquals(2,value("select count(*) from execucao_ciclo where ciclo_id=?",ciclo));
