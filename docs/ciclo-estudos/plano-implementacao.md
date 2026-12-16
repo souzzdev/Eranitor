@@ -366,3 +366,21 @@ A prova adicional cobre snapshots após alteração/exclusão de matéria (nome 
 ### Limites e próximo gate
 
 Implementado e testado incrementalmente; **encerramento da P2.2 depende de validação independente do supervisor**. Nenhuma revisão própria é apresentada como independente. Não foram criados controllers, DTOs REST públicos ou frontend, nem alterados main, migrations, configurações operacionais ou produção. Permanecem os gates operacionais de P2.1 acima e a autorização específica para iniciar P2.3.
+
+## P2.2 — follow-up da revisão independente (2026-12-15)
+
+O supervisor reteve a aprovação (`APPROVAL_WITHHELD`) sobre `5520bfcd07008f1b83fd82c7ff82c258a8d5d86a` e autorizou somente investigação/validação descartável de F-01–F-03. O [relatório reproduzível](historico/REVISAO_P22_FOLLOWUP.md) registra a janela entre validação e vínculo de matéria, FK/ownership preservados, proposta pendente de estabilização com lock compartilhado, propriedades matemáticas adicionais e medição de agregação agrupada. A caracterização PostgreSQL passou, mas a guarda opt-in que exige atividade até o vínculo falhou intencionalmente e permanece sem correção produtiva. Isso não aprova uma nova invariante de atividade permanente.
+
+Foram acrescentados apenas testes e documentação locais, sem commit/push ou mudança em Java produtivo/migrations. Não há autorização para aplicar a proposta F-01, otimizar gerar(), iniciar P2.3 ou adotar em produção. A decisão sobre a proposta e a revisão de eventual correção permanecem com o supervisor independente.
+
+## P2.2 — remediação F-01 autorizada (2026-12-16)
+
+Diretiva F01_REMEDIATION_AND_FULL_REGRESSION: F-01 confirmado e corrigido localmente por SELECT FOR SHARE em ID crescente, após a raiz, preservando payload e contratos. F-02 CLOSED com propriedades determinísticas preservadas; F-03 DEFERRED no backlog do relatório de follow-up, sem alteração de gerar(). Validação completa em andamento; aprovação independente, commit/push, produção e P2.3 continuam bloqueados. O relatório de follow-up registra a análise de locks e a evidência antes/depois.
+
+Resultado final em 2026-12-16: JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw -q -Ppg-it clean verify aprovado, 287 Surefire e 59 Failsafe PostgreSQL 17, zero falhas, erros ou skips. F-01 não reproduziu nos testes de regressão; F-02 preservado. git diff --check passou; docker ps -a por label de teste retornou zero containers. Revisão própria do diff: SQL parametrizado, ownership/atividade preservados, nenhuma migration, segredo, frontend, controller, dependência ou configuração operacional adicionada. ACL adicional exclusivamente sintética no harness; adoção produtiva continua bloqueada.
+
+Status local: REMEDIATED_TESTED_PENDING_INDEPENDENT_REVIEW. HEAD 5520bfcd07008f1b83fd82c7ff82c258a8d5d86a, alterações não staged, nenhum commit/push. Revisão do supervisor ainda necessária. Riscos remanescentes: contenção legítima por locks até commit; SQL externo pode adquirir locks em outra ordem e continua sujeito a deadlocks/retries; privilégios do destino devem ser conferidos antes de adoção. Duas raízes ativas graváveis por proprietário continuam proibidas pelo índice, sem desabilitação para testes.
+
+## Publicação da remediação autorizada
+
+A diretiva REMEDIATION_PUBLICATION autoriza commit e push exclusivamente da remediação revisada em feature/study-cycle. F-01 preliminarmente aceito; F-02 sem defeito confirmado; F-03 adiado. Os bloqueios anteriores de publicação ficam substituídos somente por esta autorização. P2.2 permanece APPROVAL_WITHHELD, produção e P2.3 bloqueadas. Revisão própria do diff e relatórios confirmou 287 Surefire/59 Failsafe, zero falhas, erros e skips; nenhuma alteração adicional de implementação ou migration.

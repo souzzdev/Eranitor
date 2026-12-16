@@ -460,8 +460,8 @@ Adquirir todas as raízes `ciclo` pelo `id_ciclo` crescente antes de bloquear ex
 
 |Operação|Locks|
 |---|---|
-|`POST /ciclos`|Raiz nova na própria transação. Índice único parcial protege criação concorrente.|
-|`PUT /ciclos/atual`|Raiz antes de DELETE e INSERT da lista.|
+|`POST /ciclos`|Raiz nova antes da validação de matérias; depois SELECT FOR SHARE por materia_id crescente até commit. Índice único parcial protege criação concorrente.|
+|`PUT /ciclos/atual`|Raiz, depois matérias por ID crescente com SELECT FOR SHARE, antes de DELETE e INSERT da lista.|
 |`DELETE /ciclos/atual`|Raiz antes de execução aberta e remoção de vínculos.|
 |Conclusão de sessão|Descoberta inicial sem lock → raiz → execução → sessão.|
 |Operação interna multiciclo|Pré-bloquear todas as raízes por ID crescente antes de qualquer filho. Reatribuição de vínculo por UPDATE é vedada.|
@@ -643,8 +643,8 @@ PENDENTE ──► CONCLUIDA
 
 1. `usuario_id` ← JWT; nunca do corpo.
 2. Validar `N`, lista não vazia, sem `materiaId` repetido, `D`/`C` em `1..5`.
-3. Confirmar que todas as matérias existem e pertencem ao usuário (consulta escopada; ausente → 404).
-4. Inserir `ciclo` (`ativo=true`, `versao_config=1`, `epoca_inicio_em=now()`).
+3. Inserir `ciclo` (`ativo=true`, `versao_config=1`, `epoca_inicio_em=now()`), na mesma transação.
+4. Confirmar existência, ownership e atividade das matérias com SELECT FOR SHARE em ID crescente, mantendo os locks até commit; ausente/inativa/de outro dono → 404 MATERIA_NAO_ENCONTRADA e rollback da raiz. A ordem original do payload é preservada nos vínculos e na alocação (remediação F-01 autorizada).
 5. Inserir `ciclo_materia` com `ordem` = índice da lista.
 6. Gerar a **primeira execução** (§7), com `n=1`, `S_i=0`.
 7. `COMMIT`. Violação de `uq_ciclo_ativo_usuario` → 409 `CICLO_JA_ATIVO`.

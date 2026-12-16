@@ -194,6 +194,9 @@ final class PostgresHarness implements AutoCloseable {
     /** Synthetic runtime mapping for legacy objects, never copied to production ACLs. */
     void grantLegacyTestAccess() throws SQLException {
         try (var connection = migrationConnection(); var sql = connection.createStatement()) {
+            // Synthetic legacy CRUD mapping: FOR SHARE requires UPDATE privilege on a column.
+            // This is not a migration or evidence of production ACLs.
+            sql.execute("GRANT UPDATE (nome,ativa,dificuldade,usuario_idusuario) ON smoke.materia TO smoke_runtime");
             sql.execute("GRANT SELECT, INSERT, DELETE ON smoke.usuario, smoke.materia, smoke.agenda, smoke.desempenho, "
                     + "smoke.tarefa, smoke.topico, smoke.tempoestudo, smoke.jwt_identidade_email TO smoke_runtime");
             sql.execute("GRANT USAGE ON SEQUENCE smoke.usuario_idusuario_seq, smoke.materia_idmateria_seq, "

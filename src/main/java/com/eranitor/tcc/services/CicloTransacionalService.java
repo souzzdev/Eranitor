@@ -27,8 +27,15 @@ public class CicloTransacionalService {
         return sql.queryForList("select cm.*,m.nome from ciclo_materia cm join materia m on m.idmateria=cm.materia_id where ciclo_id=? order by ordem",ciclo);
     }
     private void validar(long uid,ConfiguracaoCiclo config) {
-        for(var item:config.materias()) if(id("select count(*) from materia where idmateria=? and usuario_idusuario=? and ativa",item.materiaId(),uid)!=1)
-            throw new CicloException("MATERIA_NAO_ENCONTRADA",404,Map.of("materiaId",item.materiaId()));
+        // Root first, then subject IDs ascending. SHARE also blocks non-key activity updates;
+        // a foreign key's KEY SHARE would only stabilize identity. Keep payload order intact.
+        var ordenadas=config.materias().stream()
+                .sorted(Comparator.comparingLong(ConfiguracaoCiclo.Item::materiaId)).toList();
+        for(var item:ordenadas) {
+            var encontrada=sql.queryForList("select idmateria from materia where idmateria=? and usuario_idusuario=? and ativa for share",
+                    Long.class,item.materiaId(),uid);
+            if(encontrada.isEmpty()) throw new CicloException("MATERIA_NAO_ENCONTRADA",404,Map.of("materiaId",item.materiaId()));
+        }
     }
     private void vincular(long ciclo,long uid,ConfiguracaoCiclo config) {
         int ordem=0; for(var item:config.materias()) sql.update("insert into ciclo_materia(ciclo_id,usuario_id,materia_id,ordem,dificuldade,conteudo) values(?,?,?,?,?,?)",ciclo,uid,item.materiaId(),ordem++,item.dificuldade(),item.conteudo());
@@ -36,8 +43,8 @@ public class CicloTransacionalService {
     public long criar(long uid,ConfiguracaoCiclo config) {
         var existing=sql.queryForList("select id_ciclo from ciclo where usuario_id=? and ativo",uid);
         if(!existing.isEmpty()) throw new CicloException("CICLO_JA_ATIVO",409,Map.of("cicloId",existing.getFirst().get("id_ciclo")));
-        validar(uid,config);
         long ciclo=id("insert into ciclo(usuario_id,disponibilidade_horas) values(?,?) returning id_ciclo",uid,config.disponibilidadeHoras());
+        validar(uid,config);
         vincular(ciclo,uid,config); gerar(one("select * from ciclo where id_ciclo=?","CICLO_NAO_ENCONTRADO",ciclo)); return ciclo;
     }
     public long substituir(long uid,ConfiguracaoCiclo config) {
