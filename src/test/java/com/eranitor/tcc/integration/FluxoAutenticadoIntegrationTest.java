@@ -122,6 +122,20 @@ class FluxoAutenticadoIntegrationTest {
                 .andExpect(jsonPath("$.status").value(403));
     }
 
+    @Test
+    void ciclosExigemJwtEmTodasAsRotas() throws Exception {
+        for(String path:new String[]{"/ciclos/atual","/ciclos/historico","/ciclos/historico/1/execucoes","/ciclos/historico/execucoes/1"}) {
+            mockMvc.perform(get(path)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.status").value(401));
+            mockMvc.perform(get(path).header("Authorization","Bearer invalid")).andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/ciclos").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/ciclos/sessoes/1/concluir")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/ciclos/atual")).andExpect(status().isUnauthorized());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/ciclos/atual").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isUnauthorized());
+    }
+
     private Login registrarELogar() throws Exception {
         String email = "teste-" + UUID.randomUUID() + "@eranitor.test";
 

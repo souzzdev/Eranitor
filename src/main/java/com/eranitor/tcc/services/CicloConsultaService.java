@@ -38,7 +38,7 @@ public class CicloConsultaService {
             with owned as (select * from ciclo where usuario_id=?),
             items as (select * from owned order by arquivado_em desc nulls first,id_ciclo desc limit ? offset ?)
             select jsonb_build_object('totalElements',(select count(*) from owned),'content',coalesce(
-              (select jsonb_agg(to_jsonb(i) || jsonb_build_object('total_execucoes',(select count(*) from execucao_ciclo e where e.ciclo_id=i.id_ciclo)) order by i.arquivado_em desc nulls first,i.id_ciclo desc) from items i),'[]'::jsonb))::text
+              (select jsonb_agg(to_jsonb(i) || jsonb_build_object('total_execucoes',(select count(*) from execucao_ciclo e where e.ciclo_id=i.id_ciclo),'ultima_execucao_em',(select iniciada_em from execucao_ciclo e where e.ciclo_id=i.id_ciclo order by numero desc limit 1),'ultima_execucao_numero',(select numero from execucao_ciclo e where e.ciclo_id=i.id_ciclo order by numero desc limit 1)) order by i.arquivado_em desc nulls first,i.id_ciclo desc) from items i),'[]'::jsonb))::text
             """,String.class,ownership.idUsuarioAutenticado(),size,(long)page*size);
     }
     public String execucoes(long ciclo,int page,int size) {

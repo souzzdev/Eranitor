@@ -58,6 +58,44 @@ class CicloDomainPostgresIT {
             service=context.getBean(CicloService.class);tx=context.getBean(CicloTransacionalService.class);reads=context.getBean(CicloConsultaService.class);
         } catch(Exception|Error ex) { if(context!=null) context.close();db.close();throw ex; }
     }
+    @Test void restLifecycleUsesRealPostgres() throws Exception {
+        var ids=owner(1);login(ids[0]);
+        var mapper=new com.eranitor.tcc.mapper.CicloRestMapper(tools.jackson.databind.json.JsonMapper.builder().build());
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new com.eranitor.tcc.controller.CicloController(service,reads,mapper))
+            .setControllerAdvice(new com.eranitor.tcc.infra.exception.GlobalExceptionHandler()).build();
+        String body="{\"usuarioId\":999999,\"disponibilidadeHoras\":1,\"materias\":[{\"materiaId\":"+ids[1]+",\"dificuldade\":1,\"conteudo\":1}]}";
+        var created=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/ciclos").contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated()).andReturn();
+        var n=mapper.parse(created.getResponse().getContentAsString());
+        long cycle=n.path("cicloId").longValue(), session=n.path("execucaoAtual").path("sessoes").get(0).path("sessaoId").longValue();
+        assertTrue(created.getResponse().getContentAsString().contains("1.000000"));
+        var conflict=assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->sql.update("delete from materia where idmateria=?",ids[1]));
+        assertEquals("MATERIA_EM_CICLO_ATIVO",new com.eranitor.tcc.infra.exception.GlobalExceptionHandler().handleIntegrity(conflict).getBody().code());
+        long execution=n.path("execucaoAtual").path("execucaoId").longValue();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/ciclos/atual"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cicloId").value(cycle));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/ciclos/historico/execucoes/"+execution))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.materias[0].metaSessoes").value(1));
+        long[] outsider=owner(1);login(outsider[0]);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/ciclos/historico/execucoes/"+execution))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/ciclos/sessoes/"+session+"/concluir"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+        login(ids[0]);
+        for(int i=0;i<2;i++)mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/ciclos/sessoes/"+session+"/concluir"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.proximaExecucao.numero").value(2));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/ciclos/atual").contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body.replace("Horas\":1","Horas\":2")))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/ciclos/historico/"+cycle+"/execucoes"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/ciclos/atual").param("descartarPendentes","true"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/ciclos/historico"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.content[0].configArquivada.disponibilidadeHoras").value(2));
+    }
     @AfterAll static void stop() { try {if(context!=null)context.close();} finally {if(db!=null)db.close();} }
     @AfterEach void clearIdentity() { SecurityContextHolder.clearContext(); }
     static void login(long uid) {

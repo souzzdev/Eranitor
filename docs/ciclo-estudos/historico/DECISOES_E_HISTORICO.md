@@ -46,3 +46,7 @@ Não há autorização para implementação, migrations executáveis, mutação 
 ### Publicação documental P2.0
 
 A diretiva humana posterior `DOCUMENTATION_FINALIZATION / P2.0` autorizou commit e push dos quatro arquivos Markdown listados na diretiva (três documentos existentes e um plano novo), para revisão do supervisor no GitHub. Essa autorização substitui apenas a vedação inicial de commit/push acima; implementação, produção, merge e deploy continuam proibidos. A revisão independente permanece pendente.
+
+## P2.3 — ratificação de duplicatas (2026-12-16)
+
+Diretiva humana CONTRACT_RATIFICATION_AND_RESUME: §7.2 prevalece para IDs duplicados: HTTP 400, code MATERIA_REPETIDA, details.materiaId com o ID duplicado. §5.1 reconciliado; ConfiguracaoCiclo preservado. P2.2 APPROVED, F-01 RESOLVED, F-02 CLOSED, F-03 DEFERRED. P2.3 autorizada integralmente; produção BLOCKED, sem avanço automático à P2.4.

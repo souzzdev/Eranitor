@@ -2,7 +2,7 @@
 ## Contrato da API REST
 
 **Data:** 2026-12-02
-**Status:** contrato documental com M-1, M-2, M-4, M-5/A-6 e A-8 ratificadas pela diretiva humana P2.0 em 2026-12-08. Exemplos especificam comportamento futuro, ainda não implementado nem validado em runtime.
+**Status:** contrato ratificado em P2.0; implementação REST P2.3 em validação. Evidências e limites no [plano de implementação](plano-implementacao.md). Ratificação específica de MATERIA_REPETIDA em 2026-12-16 registrada no histórico.
 
 **Documento irmão:** [modelagem](modelagem.md), com as constraints e os fluxos transacionais.
 
@@ -310,7 +310,8 @@ Não existe `peso`, `prioridade`, `sessoes`, `ordem`, `usuarioId` nem `nome` no 
 
 | HTTP | `code` | Quando |
 |---|---|---|
-| 400 | `VALIDACAO` | campo ausente/fora da faixa, lista vazia, ID repetido |
+| 400 | `VALIDACAO` | campo ausente/fora da faixa, lista vazia |
+| 400 | `MATERIA_REPETIDA` | ID duplicado; `details: {"materiaId": ID_DUPLICADO}` (§7.2 prevalece) |
 | 401 | — | sem autenticação |
 | 404 | `MATERIA_NAO_ENCONTRADA` | matéria inexistente, inativa ou de outro usuário |
 | 409 | `CICLO_JA_ATIVO` | já existe ciclo ativo para o usuário |
@@ -456,7 +457,7 @@ O índice único parcial de execução aberta é uma proteção adicional. Se oc
 - a resposta é recalculada a partir do estado persistido, portanto é estável;
 - 409 fica reservado para conflito **real**: execução interrompida (`EXECUCAO_ENCERRADA`) ou conflito de concorrência não resolvido.
 
-O cliente pode enviar `Idempotency-Key` por operação. O [filtro existente](../../src/main/java/com/eranitor/tcc/infra/security/IdempotencyFilter.java) pode repetir a resposta em cache, inclusive após mudança de estado da sucessora. A garantia transacional de efeito único vem dos locks e do `UPDATE … WHERE concluida_em IS NULL`. Testar também sem cabeçalho, para exercitar a releitura persistida (§12.1 da modelagem).
+O cliente pode enviar `Idempotency-Key` por operação. Na implementação P2.3, o [filtro existente](../../src/main/java/com/eranitor/tcc/infra/security/IdempotencyFilter.java) não armazena respostas de `/ciclos`: a chave opcional é ignorada e a resposta é relida do estado persistido. Isso evita colisões entre rotas e corpos no cache legado, preservando a idempotência estrutural. A garantia transacional de efeito único vem dos locks e do `UPDATE … WHERE concluida_em IS NULL`. Testar também sem cabeçalho, para exercitar a releitura persistida (§12.1 da modelagem).
 
 A `proximaExecucao` da resposta é localizada pelo critério da modelagem §9.3.2: a execução do mesmo ciclo com `numero = atual + 1`, independentemente do estado (`EM_ANDAMENTO`, `CONCLUIDA` ou `INTERROMPIDA`); se não existir, é `null`. A leitura nunca cria execução.
 

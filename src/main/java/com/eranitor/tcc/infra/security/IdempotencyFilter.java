@@ -43,7 +43,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         String caminho = request.getRequestURI().substring(request.getContextPath().length());
         String metodo = request.getMethod();
         String chave = request.getHeader("Idempotency-Key");
-        return caminho.startsWith("/auth/")
+        return caminho.equals("/ciclos") || caminho.startsWith("/ciclos/")
+                || caminho.startsWith("/auth/")
                 || !(metodo.equals("POST") || metodo.equals("PUT")
                      || metodo.equals("PATCH") || metodo.equals("DELETE"))
                 || chave == null || chave.isBlank();

@@ -23,6 +23,26 @@ import java.util.List;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(com.eranitor.tcc.domain.ciclo.CicloException.class)
+    public ResponseEntity<ErrorResponseDTO> handleCiclo(com.eranitor.tcc.domain.ciclo.CicloException ex) {
+        return ResponseEntity.status(ex.status()).body(new ErrorResponseDTO(ex.status(), ex.code(), ex.code(), ex.details().isEmpty()?null:ex.details()));
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleIntegrity(org.springframework.dao.DataIntegrityViolationException ex) {
+        for(Throwable cause=ex;cause!=null;cause=cause.getCause()) {
+            if(cause instanceof java.sql.SQLException sql && "23503".equals(sql.getSQLState())) {
+                try {
+                    Object diagnostic=sql.getClass().getMethod("getServerErrorMessage").invoke(sql);
+                    String constraint=(String)diagnostic.getClass().getMethod("getConstraint").invoke(diagnostic);
+                    if("ciclo_materia_materia_id_usuario_id_fkey".equals(constraint))
+                        return ResponseEntity.status(409).body(new ErrorResponseDTO(409,"MATERIA_EM_CICLO_ATIVO","Matéria vinculada a ciclo ativo.",null));
+                } catch(ReflectiveOperationException ignored) { }
+            }
+        }
+        return handleRunTimeException(ex);
+    }
+
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     /**
@@ -41,7 +61,7 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponseDTO(
                         HttpStatus.BAD_REQUEST.value(),
-                        "Data ou formato inválido na requisição."
+                        "VALIDACAO", "Data ou formato inválido na requisição.", null
                 ));
     }
 
@@ -50,7 +70,7 @@ public class GlobalExceptionHandler {
         log.warn("Argumento inválido: {}", ex.getMessage());
         ErrorResponseDTO error = new ErrorResponseDTO(
                 HttpStatus.BAD_REQUEST.value(),
-                "Requisição inválida. Verifique os dados enviados."
+                "VALIDACAO", "Requisição inválida. Verifique os dados enviados.", null
         );
 
         return ResponseEntity
@@ -107,7 +127,7 @@ public class GlobalExceptionHandler {
 
         ErrorResponseDTO error = new ErrorResponseDTO(
                 HttpStatus.SERVICE_UNAVAILABLE.value(),
-                "Serviço indisponível no momento. Tente novamente em instantes."
+                "SERVICO_INDISPONIVEL", "Serviço indisponível no momento. Tente novamente em instantes.", null
         );
 
         return ResponseEntity
@@ -127,7 +147,7 @@ public class GlobalExceptionHandler {
 
         ErrorResponseDTO error = new ErrorResponseDTO(
                 HttpStatus.SERVICE_UNAVAILABLE.value(),
-                "Serviço indisponível no momento. Tente novamente em instantes."
+                "SERVICO_INDISPONIVEL", "Serviço indisponível no momento. Tente novamente em instantes.", null
         );
 
         return ResponseEntity
@@ -153,7 +173,7 @@ public class GlobalExceptionHandler {
 
         ErrorResponseDTO error = new ErrorResponseDTO(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "Ocorreu um erro interno no servidor"
+                "ERRO_INTERNO", "Ocorreu um erro interno no servidor", null
         );
 
         return ResponseEntity
@@ -167,7 +187,7 @@ public class GlobalExceptionHandler {
 
         ErrorResponseDTO error = new ErrorResponseDTO(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "Ocorreu um erro inesperado"
+                "ERRO_INTERNO", "Ocorreu um erro inesperado", null
         );
 
         return ResponseEntity
@@ -179,7 +199,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleValidacaoException (ValidacaoException ex) {
         ErrorResponseDTO error = new ErrorResponseDTO(
                 HttpStatus.BAD_REQUEST.value(),
-                ex.getMessage()
+                "VALIDACAO", ex.getMessage(), null
         );
 
         return ResponseEntity
